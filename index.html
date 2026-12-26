@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="CH Rent Reference Rate — Swiss Referenzzinssatz calculator (-2.91% / +3% per 0.25% step) with 40% CPI inflation and general cost pass-through.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CH Rent Reference Rate">
+  <meta property="og:description" content="Estimate Swiss rent reductions or increases under VMWG Art. 12a/13/16 offline in your browser.">
+  <title>CH Rent Reference Rate</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">CH Rent Reference Rate</strong>
+          <span class="region-badge" data-text="regionBadge">CH Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span class="label" data-text="heroLabel">Estimated monthly rent change</span>
+        <div class="pill-group">
+          <span class="bwo-pill" data-text="bwoTag">BWO 2025–26: 1.25%</span>
+          <span id="statusPill" class="status-pill" data-status="reduction">Reduction eligible</span>
+        </div>
+      </div>
+      <div class="hero-metric">
+        <output id="monthlyDelta" dir="ltr">−CHF 0.00 / mo</output>
+        <span id="annualDelta" class="sub-metric" dir="ltr"></span>
+      </div>
+      <div class="hero-foot">
+        <span class="muted" data-text="newRentLabel">Estimated new net rent</span>
+        <strong id="newRentValue" class="num" dir="ltr">CHF 0.00</strong>
+      </div>
+      <div class="svg-wrap">
+        <svg id="impactSvg" viewBox="0 0 640 132" role="img" aria-label="Rent adjustment components chart"></svg>
+      </div>
+    </section>
+
+    <section class="card controls-card">
+      <div class="field">
+        <label for="netRent" class="label" data-text="rentLabel">Current net rent (CHF / mo, excl. utilities)</label>
+        <div class="stepper">
+          <button id="rentDown" type="button" aria-label="-100">−100</button>
+          <input id="netRent" type="number" inputmode="decimal" min="100" max="50000" step="50" value="1800">
+          <button id="rentUp" type="button" aria-label="+100">+100</button>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="oldRate" class="label" data-text="oldRateLabel">Contract / last reset rate (%)</label>
+          <div class="stepper">
+            <button id="oldRateDown" type="button" aria-label="-0.25%">−0.25</button>
+            <input id="oldRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.75">
+            <button id="oldRateUp" type="button" aria-label="+0.25%">+0.25</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="newRate" class="label" data-text="newRateLabel">Current / target rate (%)</label>
+            <button id="setBwoNow" type="button" class="mini-pill" data-text="setBwoNow">Set 1.25% (Now)</button>
+          </div>
+          <div class="stepper">
+            <button id="newRateDown" type="button" aria-label="-0.25%">−0.25</button>
+            <input id="newRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.25">
+            <button id="newRateUp" type="button" aria-label="+0.25%">+0.25</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="offsets-box">
+        <span class="label" data-text="offsetsHeading">Permitted landlord offsets (VMWG)</span>
+        <div class="num-grid">
+          <div class="field">
+            <label for="cpiDelta" class="label" data-text="cpiLabel">CPI / LIK change since reset (%)</label>
+            <div class="stepper">
+              <button id="cpiDown" type="button" aria-label="-0.2%">−0.2</button>
+              <input id="cpiDelta" type="number" inputmode="decimal" min="-10" max="30" step="0.1" value="0.8">
+              <button id="cpiUp" type="button" aria-label="+0.2%">+0.2</button>
+            </div>
+            <small id="cpiShareReadout" class="muted num"></small>
+          </div>
+
+          <div class="field">
+            <label for="years" class="label" data-text="yearsLabel">Years since reset</label>
+            <div class="stepper">
+              <button id="yearsDown" type="button" aria-label="-0.5">−0.5</button>
+              <input id="years" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="2">
+              <button id="yearsUp" type="button" aria-label="+0.5">+0.5</button>
+            </div>
+            <small id="costTotalReadout" class="muted num"></small>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="costRateLabel">General cost pass-through</span>
+          <div class="seg-row" role="group">
+            <button type="button" class="seg-btn" data-cost-rate="0" data-text="costRateNone">0% / yr</button>
+            <button type="button" class="seg-btn" data-cost-rate="0.5" data-text="costRateStd">0.5% / yr (Std)</button>
+            <button type="button" class="seg-btn" data-cost-rate="1" data-text="costRateHigh">1.0% / yr</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2 class="chart-title" data-text="chartTitle">Adjustment Breakdown &amp; Rate Comparison</h2>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdInterest">Interest (VMWG 13)</span>
+          <strong id="bdInterest" class="num" dir="ltr">0.00%</strong>
+          <small id="bdInterestChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdCpi">40% CPI (VMWG 16)</span>
+          <strong id="bdCpi" class="num" dir="ltr">0.00%</strong>
+          <small id="bdCpiChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdCost">General costs</span>
+          <strong id="bdCost" class="num" dir="ltr">0.00%</strong>
+          <small id="bdCostChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdTotal">Net change</span>
+          <strong id="bdTotal" class="num accent-text" dir="ltr">0.00%</strong>
+          <small id="bdTotalChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+      </div>
+
+      <div class="ladder-box">
+        <div class="ladder-head">
+          <span class="label" data-text="ladderHeading">Impact by reference rate</span>
+        </div>
+        <div id="ladderList" class="ladder-list" role="group"></div>
+      </div>
+
+      <div class="action-row">
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy breakdown</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Swiss Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="lawHeading">2025–2026 Official Constants &amp; Formula</h3>
+      <p data-text="lawBody"></p>
+      <h3 data-text="noticeHeading">Important Timing Note</h3>
+      <p data-text="noticeBody"></p>
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="ch-rent-ref.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ch-rent-ref&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
