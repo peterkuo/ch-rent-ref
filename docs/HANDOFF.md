@@ -48,3 +48,11 @@ node C:\projects\webApp\webapp-kit\tools\concurrency-gate.mjs release-slot <slot
 - 各州調解機構對一般成本上漲（`Allgemeine Kostensteigerung`）實務認可幅度略異（蘇黎世等常見 0.5%/年，部分案件需實證單據）。
 - 下一步：由「GH 發布員」接手建立 `peterkuo/ch-rent-ref` 公開倉、推送 `main`、啟用 Pages 並投遞 `directory_queue`（附 `data-region="CH"` 與 `Beta` 標籤）。
 - 待未來轉正（移除 `Beta` 標記）前，可補齊全 18 語系 UI（含法語 `fr`、義大利語 `it` 等瑞士官方語言與外籍住戶母語）並通過 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T22:29:47.344Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ch-rent-ref（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ch-rent-ref/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ch-rent-ref --sync --queue` 投遞至 `webApps` 待合批收錄。
