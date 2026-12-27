@@ -1,0 +1,1635 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="CH Rent Reference Rate — Swiss Referenzzinssatz calculator (-2.91% / +3% per 0.25% step) with 40% CPI inflation and general cost pass-through.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="CH Rent Reference Rate">
+  <meta property="og:description" content="Estimate Swiss rent reductions or increases under VMWG Art. 12a/13/16 offline in your browser.">
+  <title>CH Rent Reference Rate</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --ink: #222a26;
+  --muted: #58635c;
+  --accent: #2f5746;
+  --accent-soft: #e6eee9;
+  --warn: #9a5b13;
+  --warn-soft: #fbf2e1;
+  --danger: #a63429;
+  --danger-soft: #faeae8;
+  --line: #e2e0d5;
+  --soft: #ebe8dd;
+  --radius: 14px;
+  --tap-min: 44px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+* { box-sizing: border-box }
+
+/* Keep the backdrop full-bleed and the header below the upper blur. */
+:root { --top-gap: 40px }
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px) }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 48rem);
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title-row strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.region-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.ver-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: text;
+}
+
+.beta-tag { color: var(--muted); font-weight: 500 }
+.byline { color: var(--muted); opacity: 0.85 }
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+button, select, input[type="number"], #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  font: inherit;
+  border: 0;
+  border-radius: 11px;
+  background: var(--soft);
+  color: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.94rem;
+}
+
+button:active { filter: brightness(0.92) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero-card { gap: 10px }
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bwo-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-pill {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+
+.status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-pill[data-status="neutral"] { background: var(--warn-soft); color: var(--warn) }
+.status-pill[data-status="increase"] { background: var(--danger-soft); color: var(--danger) }
+
+.hero-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#monthlyDelta {
+  font-size: clamp(1.9rem, 6.2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.sub-metric {
+  font-size: 0.94rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+
+.num { font-variant-numeric: tabular-nums }
+.muted { color: var(--muted); font-size: 0.84rem }
+.accent-text { color: var(--accent) }
+.danger-text { color: var(--danger) }
+
+.svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+#impactSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.num-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.stepper button {
+  min-width: 52px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: text;
+}
+
+.offsets-box {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.seg-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.seg-btn {
+  min-height: 44px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 8px 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bd-cell {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bd-cell span {
+  font-size: 0.74rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.bd-cell strong {
+  font-size: 0.96rem;
+}
+
+.ladder-box {
+  display: grid;
+  gap: 6px;
+}
+
+.ladder-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ladder-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+  min-height: 56px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder-row strong {
+  font-size: 0.9rem;
+}
+
+.ladder-row small {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.ladder-row[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.ladder-row[aria-pressed="true"] small {
+  color: #e6eee9;
+}
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.btn-secondary {
+  flex: 1 1 12rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 8px 14px;
+}
+
+.btn-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 600px) {
+  .num-grid { grid-template-columns: 1fr }
+  .seg-row { grid-template-columns: 1fr }
+  .breakdown-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .ladder-list { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+/* Help dialog & template update/history/footer rules */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #262d294d }
+dialog form { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+h2 { margin: 0 }
+h3 { margin: 1rem 0 .25rem; font-size: 1rem }
+p { margin-top: .25rem }
+
+#share { display: block; width: 100%; margin-top: .75rem; background: var(--soft); font-weight: 600; overflow-wrap: anywhere }
+
+.help-section {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+#offline { display: block; margin-top: 1rem; text-align: center; text-decoration: none }
+footer { border-top: 1px solid #d3d3c9; margin-top: 1.5rem; padding-top: 1rem; font-size: .92rem }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center }
+footer a, summary { color: var(--accent); cursor: pointer }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+
+#update[hidden] { display: none }
+#update { max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; margin-top: 12px }
+#update:disabled { opacity: .6 }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: .94rem }
+#offline { overflow-wrap: anywhere }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line, #d3d3c9); overflow-wrap: anywhere }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer }
+#versions[open] { padding-bottom: 10px }
+#versions p { margin: 6px 0 12px; font-size: .94rem; line-height: 1.5 }
+.current-version { font-weight: 600 }
+#pastVersions { list-style: none; padding: 0; margin: 0 }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line, #d3d3c9); flex-wrap: wrap }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums }
+#pastVersions time { display: block; font-weight: 400; font-size: .85rem; color: var(--muted) }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--soft); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100% }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer }
+#versions [hidden] { display: none }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px }
+#pastVersions a:active { opacity: .72 }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .92rem;
+  max-width: min(92vw, 26rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1 }
+#toast.has-action { pointer-events: auto }
+#undoBtn[hidden] { display: none }
+#undoBtn {
+  min-width: auto;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">CH Rent Reference Rate</strong>
+          <span class="region-badge" data-text="regionBadge">CH Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <section class="card hero-card" aria-live="polite">
+      <div class="hero-head">
+        <span class="label" data-text="heroLabel">Estimated monthly rent change</span>
+        <div class="pill-group">
+          <span class="bwo-pill" data-text="bwoTag">BWO 2025–26: 1.25%</span>
+          <span id="statusPill" class="status-pill" data-status="reduction">Reduction eligible</span>
+        </div>
+      </div>
+      <div class="hero-metric">
+        <output id="monthlyDelta" dir="ltr">−CHF 0.00 / mo</output>
+        <span id="annualDelta" class="sub-metric" dir="ltr"></span>
+      </div>
+      <div class="hero-foot">
+        <span class="muted" data-text="newRentLabel">Estimated new net rent</span>
+        <strong id="newRentValue" class="num" dir="ltr">CHF 0.00</strong>
+      </div>
+      <div class="svg-wrap">
+        <svg id="impactSvg" viewBox="0 0 640 132" role="img" aria-label="Rent adjustment components chart"></svg>
+      </div>
+    </section>
+
+    <section class="card controls-card">
+      <div class="field">
+        <label for="netRent" class="label" data-text="rentLabel">Current net rent (CHF / mo, excl. utilities)</label>
+        <div class="stepper">
+          <button id="rentDown" type="button" aria-label="-100">−100</button>
+          <input id="netRent" type="number" inputmode="decimal" min="100" max="50000" step="50" value="1800">
+          <button id="rentUp" type="button" aria-label="+100">+100</button>
+        </div>
+      </div>
+
+      <div class="num-grid">
+        <div class="field">
+          <label for="oldRate" class="label" data-text="oldRateLabel">Contract / last reset rate (%)</label>
+          <div class="stepper">
+            <button id="oldRateDown" type="button" aria-label="-0.25%">−0.25</button>
+            <input id="oldRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.75">
+            <button id="oldRateUp" type="button" aria-label="+0.25%">+0.25</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="newRate" class="label" data-text="newRateLabel">Current / target rate (%)</label>
+            <button id="setBwoNow" type="button" class="mini-pill" data-text="setBwoNow">Set 1.25% (Now)</button>
+          </div>
+          <div class="stepper">
+            <button id="newRateDown" type="button" aria-label="-0.25%">−0.25</button>
+            <input id="newRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.25">
+            <button id="newRateUp" type="button" aria-label="+0.25%">+0.25</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="offsets-box">
+        <span class="label" data-text="offsetsHeading">Permitted landlord offsets (VMWG)</span>
+        <div class="num-grid">
+          <div class="field">
+            <label for="cpiDelta" class="label" data-text="cpiLabel">CPI / LIK change since reset (%)</label>
+            <div class="stepper">
+              <button id="cpiDown" type="button" aria-label="-0.2%">−0.2</button>
+              <input id="cpiDelta" type="number" inputmode="decimal" min="-10" max="30" step="0.1" value="0.8">
+              <button id="cpiUp" type="button" aria-label="+0.2%">+0.2</button>
+            </div>
+            <small id="cpiShareReadout" class="muted num"></small>
+          </div>
+
+          <div class="field">
+            <label for="years" class="label" data-text="yearsLabel">Years since reset</label>
+            <div class="stepper">
+              <button id="yearsDown" type="button" aria-label="-0.5">−0.5</button>
+              <input id="years" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="2">
+              <button id="yearsUp" type="button" aria-label="+0.5">+0.5</button>
+            </div>
+            <small id="costTotalReadout" class="muted num"></small>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="costRateLabel">General cost pass-through</span>
+          <div class="seg-row" role="group">
+            <button type="button" class="seg-btn" data-cost-rate="0" data-text="costRateNone">0% / yr</button>
+            <button type="button" class="seg-btn" data-cost-rate="0.5" data-text="costRateStd">0.5% / yr (Std)</button>
+            <button type="button" class="seg-btn" data-cost-rate="1" data-text="costRateHigh">1.0% / yr</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h2 class="chart-title" data-text="chartTitle">Adjustment Breakdown &amp; Rate Comparison</h2>
+      </div>
+
+      <div class="breakdown-grid">
+        <div class="bd-cell">
+          <span data-text="bdInterest">Interest (VMWG 13)</span>
+          <strong id="bdInterest" class="num" dir="ltr">0.00%</strong>
+          <small id="bdInterestChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdCpi">40% CPI (VMWG 16)</span>
+          <strong id="bdCpi" class="num" dir="ltr">0.00%</strong>
+          <small id="bdCpiChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdCost">General costs</span>
+          <strong id="bdCost" class="num" dir="ltr">0.00%</strong>
+          <small id="bdCostChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+        <div class="bd-cell">
+          <span data-text="bdTotal">Net change</span>
+          <strong id="bdTotal" class="num accent-text" dir="ltr">0.00%</strong>
+          <small id="bdTotalChf" class="muted num" dir="ltr">CHF 0.00</small>
+        </div>
+      </div>
+
+      <div class="ladder-box">
+        <div class="ladder-head">
+          <span class="label" data-text="ladderHeading">Impact by reference rate</span>
+        </div>
+        <div id="ladderList" class="ladder-list" role="group"></div>
+      </div>
+
+      <div class="action-row">
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy breakdown</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Swiss Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="lawHeading">2025–2026 Official Constants &amp; Formula</h3>
+      <p data-text="lawBody"></p>
+      <h3 data-text="noticeHeading">Important Timing Note</h3>
+      <p data-text="noticeBody"></p>
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ch-rent-ref&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A)-class Switzerland-specific app: UI supports German (de) + English (en).
+// Unsupported primary browser languages fall back to English per webapp-kit/languages.md.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "CH Rent Reference Rate",
+    "regionBadge": "CH Only",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Swiss Rules",
+    "close": "Close",
+    "heroLabel": "Estimated monthly rent change",
+    "newRentLabel": "Estimated new net rent",
+    "perMonth": "/ mo",
+    "perYear": "/ yr",
+    "statusReduction": "Reduction eligible",
+    "statusIncrease": "Increase permitted",
+    "statusNeutral": "Offset neutralized",
+    "bwoTag": "BWO 2025–26: 1.25%",
+    "rentLabel": "Current net rent (CHF / mo, excl. utilities)",
+    "oldRateLabel": "Contract / last reset rate (%)",
+    "newRateLabel": "Current / target rate (%)",
+    "setBwoNow": "Set 1.25% (Now)",
+    "offsetsHeading": "Permitted landlord offsets (VMWG)",
+    "cpiLabel": "CPI / LIK change since reset (%)",
+    "cpiSharePrefix": "40% pass-through =",
+    "costRateLabel": "General cost pass-through",
+    "costRateNone": "0% / yr",
+    "costRateStd": "0.5% / yr (Std)",
+    "costRateHigh": "1.0% / yr",
+    "yearsLabel": "Years since reset",
+    "yearsUnit": "yr",
+    "costTotalPrefix": "Total cost offset =",
+    "chartTitle": "Adjustment Breakdown & Rate Comparison",
+    "chartLegendInterest": "Interest step",
+    "chartLegendOffsets": "CPI + Costs",
+    "chartLegendNet": "Net impact",
+    "bdInterest": "Interest (VMWG 13)",
+    "bdCpi": "40% CPI (VMWG 16)",
+    "bdCost": "General costs",
+    "bdTotal": "Net change",
+    "ladderHeading": "Impact by reference rate",
+    "ladderRate": "Rate",
+    "ladderChange": "Net Δ / mo",
+    "ladderNewRent": "New net rent",
+    "copySummary": "Copy breakdown",
+    "reset": "Reset",
+    "copied": "Breakdown copied to clipboard.",
+    "copyFallback": "Copy failed. Please select and copy from screen.",
+    "resetDone": "Inputs reset.",
+    "undo": "Undo",
+    "disclaimerShort": "Local estimate only (CH VMWG Art. 12a/13/16; BWO 1.25% 2025–2026). Not formal legal or financial advice.",
+    "lawHeading": "2025–2026 Official Constants & Formula",
+    "lawBody": "BWO reference rate (Referenzzinssatz): 1.25% (since Sept 2025, confirmed across 2026). Under VMWG Art. 13 (rates ≤ 5%), each 0.25% increase allows +3.00%, while each 0.25% decrease entitles −2.91% (1−1/1.03, or −5.66% for two steps). Under VMWG Art. 16 & 12, landlords may offset up to 40% of CPI (LIK) inflation plus general cost increases (typically 0%–0.5%/yr) additively.",
+    "noticeHeading": "Important Timing Note",
+    "noticeBody": "Rent reductions are not automatic. Send a written request (registered mail) to your landlord/agency before the start of your contractual notice period (Kündigungsfrist) to take effect on the next termination date.",
+    "regionHeading": "Applicable Region & Disclaimer",
+    "regionNotice": "Built specifically for Swiss residential tenancy law (Switzerland / CH). Calculations run locally in your browser with no data uploaded. Figures are an informal guide only and do not constitute legal, tax, or financial advice.",
+    "share": "Share",
+    "shareCopied": "Link copied.",
+    "shareFailed": "Unable to share or copy the link.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "summaryTemplate": "CH Rent Reference Rate (VMWG)\nNet rent: CHF {rent} · Rate: {oldRate}% -> {newRate}%\nInterest (Art. 13): {intPct}% (CHF {intChf})\n40% CPI (Art. 16, {cpiRaw}%): {cpiPct}% (CHF {cpiChf})\nGeneral costs ({costRate}%/yr x {years} yr): {costPct}% (CHF {costChf})\nNet change: {totalPct}% (CHF {deltaMo}/mo, CHF {deltaYr}/yr)\nEst. new net rent: CHF {newRent}/mo"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Mietzins-Referenzsatz (CH)",
+    "regionBadge": "Nur Schweiz",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe & Mietrecht",
+    "close": "Schließen",
+    "heroLabel": "Geschätzte monatliche Mietänderung",
+    "newRentLabel": "Geschätzter neuer Nettomietzins",
+    "perMonth": "/ Mt.",
+    "perYear": "/ J.",
+    "statusReduction": "Senkungsanspruch",
+    "statusIncrease": "Erhöhung möglich",
+    "statusNeutral": "Nahezu ausgeglichen",
+    "bwoTag": "BWO 2025–26: 1.25%",
+    "rentLabel": "Aktueller Nettomietzins (CHF / Mt., ohne NK)",
+    "oldRateLabel": "Referenzzinssatz im Vertrag (%)",
+    "newRateLabel": "Aktueller / neuer Zinssatz (%)",
+    "setBwoNow": "1.25% (Aktuell)",
+    "offsetsHeading": "Zulässige Verrechnung (VMWG)",
+    "cpiLabel": "Teuerung / LIK seit letzter Anpassung (%)",
+    "cpiSharePrefix": "40% überwälzbar =",
+    "costRateLabel": "Allgemeine Kostensteigerung",
+    "costRateNone": "0% / J.",
+    "costRateStd": "0.5% / J. (Üblich)",
+    "costRateHigh": "1.0% / J.",
+    "yearsLabel": "Jahre seit Anpassung",
+    "yearsUnit": "J.",
+    "costTotalPrefix": "Kostenpauschale =",
+    "chartTitle": "Aufschlüsselung & Zinssatz-Vergleich",
+    "chartLegendInterest": "Zinsschritt",
+    "chartLegendOffsets": "Teuerung + Kosten",
+    "chartLegendNet": "Netto-Effekt",
+    "bdInterest": "Referenzzins (Art. 13)",
+    "bdCpi": "40% Teuerung (Art. 16)",
+    "bdCost": "Kostensteigerung",
+    "bdTotal": "Nettoänderung",
+    "ladderHeading": "Auswirkung nach Referenzzinssatz",
+    "ladderRate": "Satz",
+    "ladderChange": "Netto Δ / Mt.",
+    "ladderNewRent": "Neuer Nettomietzins",
+    "copySummary": "Berechnung kopieren",
+    "reset": "Zurücksetzen",
+    "copied": "Berechnung in die Zwischenablage kopiert.",
+    "copyFallback": "Kopieren fehlgeschlagen. Bitte manuell markieren.",
+    "resetDone": "Eingaben zurückgesetzt.",
+    "undo": "Rückgängig",
+    "disclaimerShort": "Nur lokale Schätzung (CH VMWG Art. 12a/13/16; BWO 1.25% 2025–2026). Keine Rechts- oder Finanzberatung.",
+    "lawHeading": "Offizielle Konstanten 2025–2026 & Formel",
+    "lawBody": "BWO-Referenzzinssatz: 1.25% (seit Sept. 2025, 2026 bestätigt). Gemäss Art. 13 VMWG (unter 5%) berechtigen +0.25% zu +3.00% Erhöhung bzw. −0.25% zu −2.91% Senkung (1−1/1.03; bei zwei Schritten −5.66%). Nach Art. 16 & 12 VMWG dürfen bis zu 40% der LIK-Teuerung sowie allgemeine Kostensteigerungen (meist 0%–0.5%/Jahr) additiv verrechnet werden.",
+    "noticeHeading": "Fristen beachten",
+    "noticeBody": "Eine Mietzinssenkung erfolgt nicht automatisch. Das Herabsetzungsbegehren muss schriftlich (per Einschreiben) vor Beginn der Kündigungsfrist bei der Verwaltung eintreffen, um auf den nächsten Kündigungstermin zu wirken.",
+    "regionHeading": "Geltungsbereich & Haftungsausschluss",
+    "regionNotice": "Speziell für das Schweizer Mietrecht (Schweiz / CH) entwickelt. Alle Berechnungen laufen lokal im Browser ohne Datenübertragung. Reine Orientierungshilfe, keine Rechts-, Steuer- oder Finanzberatung.",
+    "share": "Teilen",
+    "shareCopied": "Link kopiert.",
+    "shareFailed": "Link konnte nicht geteilt oder kopiert werden.",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "moreAppsAria": "Weitere Apps von TaiOne (öffnet in einem neuen Tab)",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "summaryTemplate": "Mietzins-Referenzsatz (CH / VMWG)\nNettomiete: CHF {rent} · Zinssatz: {oldRate}% -> {newRate}%\nReferenzzins (Art. 13): {intPct}% (CHF {intChf})\n40% Teuerung (Art. 16, {cpiRaw}%): {cpiPct}% (CHF {cpiChf})\nKostensteigerung ({costRate}%/J. x {years} J.): {costPct}% (CHF {costChf})\nNettoänderung: {totalPct}% (CHF {deltaMo}/Mt., CHF {deltaYr}/J.)\nGesch. neue Nettomiete: CHF {newRent}/Mt."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Official Swiss Tenancy Law constants (OR Art. 269a / VMWG Art. 12a, 13, 16; BWO 2025-2026)
+const BWO_CURRENT_RATE = 1.25;
+const MIN_RATE = 0.25;
+const MAX_RATE = 8.0;
+const RATE_STEP = 0.25;
+const CPI_PASS_THROUGH = 0.4; // VMWG Art. 16: max 40% of LIK/CPI change
+
+const DEFAULT_CONFIG = Object.freeze({
+  schemaVersion: 1,
+  netRent: 1800,
+  oldRate: 1.75,
+  newRate: BWO_CURRENT_RATE,
+  cpiDeltaPct: 0.8,
+  costAnnualPct: 0.5,
+  years: 2
+});
+
+function clamp(val, min, max) {
+  return Math.min(max, Math.max(min, val));
+}
+
+function snapRate(rate) {
+  const n = Number(rate);
+  if (!Number.isFinite(n)) return BWO_CURRENT_RATE;
+  const snapped = Math.round(n / RATE_STEP) * RATE_STEP;
+  return Number(clamp(snapped, MIN_RATE, MAX_RATE).toFixed(2));
+}
+
+// VMWG Art. 13 Abs. 1 step rates per 0.25% movement:
+// <= 5.00%: 3.0% | (5.00%, 6.00%]: 2.5% | > 6.00%: 2.0%
+function stepRatePct(upperRate) {
+  if (upperRate <= 5.0 + 1e-9) return 3.0;
+  if (upperRate <= 6.0 + 1e-9) return 2.5;
+  return 2.0;
+}
+
+function computeInterestEffect(oldRate, newRate) {
+  const from = snapRate(oldRate);
+  const to = snapRate(newRate);
+  const steps = Math.round(Math.abs(to - from) / RATE_STEP);
+  if (steps === 0) {
+    return { from, to, steps: 0, direction: 'none', interestPct: 0, upwardEquivPct: 0 };
+  }
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  let upwardEquivPct = 0;
+  for (let i = 0; i < steps; i++) {
+    const upper = Number((low + (i + 1) * RATE_STEP).toFixed(2));
+    upwardEquivPct += stepRatePct(upper);
+  }
+  if (to > from) {
+    return {
+      from,
+      to,
+      steps,
+      direction: 'increase',
+      interestPct: upwardEquivPct,
+      upwardEquivPct
+    };
+  }
+  // Reverse calculation for reductions (VMWG Art. 13): -U / (100 + U) * 100
+  // e.g. 1 step (-0.25% below 5%): -3/103 = -2.9126%; 2 steps: -6/106 = -5.6604%
+  const reductionPct = -(upwardEquivPct / (100 + upwardEquivPct)) * 100;
+  return {
+    from,
+    to,
+    steps,
+    direction: 'reduction',
+    interestPct: reductionPct,
+    upwardEquivPct
+  };
+}
+
+function normalizeConfig(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const rentRaw = Number(input.netRent);
+  const netRent = Number.isFinite(rentRaw)
+    ? Math.round(clamp(rentRaw, 100, 50000) * 20) / 20
+    : DEFAULT_CONFIG.netRent;
+  const oldRate = Number.isFinite(Number(input.oldRate)) ? snapRate(input.oldRate) : DEFAULT_CONFIG.oldRate;
+  const newRate = Number.isFinite(Number(input.newRate)) ? snapRate(input.newRate) : DEFAULT_CONFIG.newRate;
+  const cpiRaw = Number(input.cpiDeltaPct);
+  const cpiDeltaPct = Number.isFinite(cpiRaw)
+    ? Number(clamp(cpiRaw, -10, 30).toFixed(1))
+    : DEFAULT_CONFIG.cpiDeltaPct;
+  const costRaw = Number(input.costAnnualPct);
+  const costAnnualPct = Number.isFinite(costRaw)
+    ? Number(clamp(costRaw, 0, 2).toFixed(2))
+    : DEFAULT_CONFIG.costAnnualPct;
+  const yearsRaw = Number(input.years);
+  const years = Number.isFinite(yearsRaw)
+    ? Number((Math.round(clamp(yearsRaw, 0, 20) * 2) / 2).toFixed(1))
+    : DEFAULT_CONFIG.years;
+
+  return {
+    schemaVersion: 1,
+    netRent,
+    oldRate,
+    newRate,
+    cpiDeltaPct,
+    costAnnualPct,
+    years
+  };
+}
+
+// Swiss courts & Mieterverband combine Referenzzinssatz + 40% CPI + general costs strictly additively.
+function calculateRentAdjustment(rawConfig) {
+  const config = normalizeConfig(rawConfig);
+  const interest = computeInterestEffect(config.oldRate, config.newRate);
+  const interestPct = interest.interestPct;
+  const cpiSharePct = config.cpiDeltaPct * CPI_PASS_THROUGH;
+  const costPct = config.costAnnualPct * config.years;
+  const totalPct = interestPct + cpiSharePct + costPct;
+
+  const interestChf = config.netRent * (interestPct / 100);
+  const cpiChf = config.netRent * (cpiSharePct / 100);
+  const costChf = config.netRent * (costPct / 100);
+  const deltaMonthly = interestChf + cpiChf + costChf;
+  const newNetRent = Math.max(0, config.netRent + deltaMonthly);
+  const deltaAnnual = deltaMonthly * 12;
+
+  let status = 'neutral';
+  if (totalPct <= -0.05) status = 'reduction';
+  else if (totalPct >= 0.05) status = 'increase';
+
+  return {
+    config,
+    interestSteps: interest.steps,
+    interestDirection: interest.direction,
+    interestPct,
+    cpiSharePct,
+    costPct,
+    totalPct,
+    interestChf,
+    cpiChf,
+    costChf,
+    deltaMonthly,
+    deltaAnnual,
+    newNetRent,
+    status
+  };
+}
+
+// Rate ladder rows around current contract/target rate for instant comparison
+function buildRateLadder(rawConfig) {
+  const config = normalizeConfig(rawConfig);
+  const baseRates = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25];
+  if (!baseRates.includes(config.newRate)) {
+    baseRates.push(config.newRate);
+    baseRates.sort((a, b) => a - b);
+  }
+  return baseRates.map(rate => {
+    const res = calculateRentAdjustment({ ...config, newRate: rate });
+    return {
+      rate,
+      isCurrentBwo: Math.abs(rate - BWO_CURRENT_RATE) < 0.001,
+      isSelected: Math.abs(rate - config.newRate) < 0.001,
+      isContract: Math.abs(rate - config.oldRate) < 0.001,
+      totalPct: res.totalPct,
+      deltaMonthly: res.deltaMonthly,
+      newNetRent: res.newNetRent,
+      status: res.status
+    };
+  });
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    BWO_CURRENT_RATE,
+    MIN_RATE,
+    MAX_RATE,
+    RATE_STEP,
+    CPI_PASS_THROUGH,
+    DEFAULT_CONFIG,
+    snapRate,
+    stepRatePct,
+    computeInterestEffect,
+    normalizeConfig,
+    calculateRentAdjustment,
+    buildRateLadder
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const storageKey = 'ch-rent-ref.language';
+const stateKey = 'ch-rent-ref.state.v1';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+
+let state = loadState();
+let lastUndoSnapshot = null;
+let toastTimer = 0;
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  const durationMs = options.durationMs ?? 1800;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (options.canUndo && undoBtn) {
+    undoBtn.hidden = false;
+    toast.classList.add('has-action');
+  } else if (undoBtn) {
+    undoBtn.hidden = true;
+    toast.classList.remove('has-action');
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show', 'has-action');
+    if (undoBtn) undoBtn.hidden = true;
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:ch-rent-ref:v001:' + stateKey);
+    if (!raw) return normalizeConfig(DEFAULT_CONFIG);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return normalizeConfig(DEFAULT_CONFIG);
+    return normalizeConfig(parsed);
+  } catch {
+    return normalizeConfig(DEFAULT_CONFIG);
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:ch-rent-ref:v001:' + stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
+  } catch {
+    // Ignore storage quota or private mode restrictions cleanly.
+  }
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:ch-rent-ref:v001:' + storageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function formatChf(amount, signed = false) {
+  const abs = Math.abs(amount).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  if (!signed) return 'CHF ' + abs;
+  if (amount < -0.005) return '−CHF ' + abs;
+  if (amount > 0.005) return '+CHF ' + abs;
+  return 'CHF 0.00';
+}
+
+function formatPct(pct, signed = true) {
+  const abs = Math.abs(pct).toFixed(2) + '%';
+  if (!signed) return abs;
+  if (pct < -0.005) return '−' + abs;
+  if (pct > 0.005) return '+' + abs;
+  return '0.00%';
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = 'ltr';
+  document.title = t.appTitle;
+  el('appTitle').textContent = t.appTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', t[id]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (Object.hasOwn(t, key)) node.textContent = t[key];
+  }
+  const moreApps = el('moreApps');
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ch-rent-ref', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:ch-rent-ref:v001:' + storageKey, choice);
+    else localStorage.removeItem('archive:ch-rent-ref:v001:' + storageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+
+const shareBtn = el('share');
+if (shareBtn) {
+  shareBtn.onclick = async () => {
+    const t = messages[currentLang()];
+    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+    const title = document.title;
+    const summary = url ? `${title} — ${url}` : title;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(url ? { title, text: title, url } : { title, text: title });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(summary);
+        showToast(t.shareCopied);
+        return;
+      } catch {}
+    }
+    try {
+      const area = document.createElement('textarea');
+      area.value = summary;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      showToast(ok ? t.shareCopied : t.shareFailed);
+    } catch {
+      showToast(t.shareFailed);
+    }
+  };
+}
+
+function svgEl(tag, attrs = {}, text = '') {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  if (text) node.textContent = text;
+  return node;
+}
+
+function renderImpactSvg(result, t) {
+  const svg = el('impactSvg');
+  if (!svg) return;
+  const W = 640;
+  const H = 132;
+  const labelW = 148;
+  const rightPad = 92;
+  const plotW = W - labelW - rightPad;
+  const maxAbs = Math.max(4, Math.abs(result.interestPct), Math.abs(result.cpiSharePct + result.costPct), Math.abs(result.totalPct)) * 1.15;
+  const zeroX = labelW + plotW / 2;
+  const scale = (plotW / 2) / maxAbs;
+
+  const nodes = [];
+  // Zero vertical baseline
+  nodes.push(svgEl('line', {
+    x1: zeroX, y1: 12, x2: zeroX, y2: H - 12,
+    stroke: '#c6c3b6', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'
+  }));
+
+  const rows = [
+    {
+      label: t.chartLegendInterest,
+      pct: result.interestPct,
+      y: 22,
+      color: result.interestPct < 0 ? '#2f5746' : '#a63429'
+    },
+    {
+      label: t.chartLegendOffsets,
+      pct: result.cpiSharePct + result.costPct,
+      y: 56,
+      color: '#9a5b13'
+    },
+    {
+      label: t.chartLegendNet,
+      pct: result.totalPct,
+      y: 90,
+      color: result.totalPct < -0.05 ? '#2f5746' : result.totalPct > 0.05 ? '#a63429' : '#58635c'
+    }
+  ];
+
+  for (const row of rows) {
+    nodes.push(svgEl('text', {
+      x: 12, y: row.y + 15,
+      fill: '#58635c', 'font-size': 12, 'font-weight': 600
+    }, row.label));
+
+    nodes.push(svgEl('rect', {
+      x: labelW, y: row.y, width: plotW, height: 22, rx: 6,
+      fill: '#ebe8dd'
+    }));
+
+    const barW = Math.max(row.pct === 0 ? 2 : 4, Math.abs(row.pct) * scale);
+    const barX = row.pct < 0 ? zeroX - barW : zeroX;
+    nodes.push(svgEl('rect', {
+      x: barX, y: row.y, width: barW, height: 22, rx: 6,
+      fill: row.color
+    }));
+
+    nodes.push(svgEl('text', {
+      x: W - 12, y: row.y + 15,
+      'text-anchor': 'end', fill: '#222a26', 'font-size': 12, 'font-weight': 700
+    }, formatPct(row.pct)));
+  }
+
+  svg.replaceChildren(...nodes);
+}
+
+function renderLadder(result, t) {
+  const list = el('ladderList');
+  if (!list) return;
+  const rows = buildRateLadder(state);
+  const buttons = rows.map(row => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ladder-row';
+    btn.dataset.rate = row.rate.toFixed(2);
+    btn.setAttribute('aria-pressed', String(row.isSelected));
+
+    const head = document.createElement('strong');
+    head.textContent = row.rate.toFixed(2) + '%' + (row.isCurrentBwo ? ' · BWO' : '');
+    const sub = document.createElement('small');
+    sub.textContent = formatChf(row.deltaMonthly, true) + ' ' + t.perMonth + ' · ' + formatChf(row.newNetRent);
+    btn.append(head, sub);
+    btn.onclick = () => {
+      state = normalizeConfig({ ...state, newRate: row.rate });
+      saveState();
+      render();
+    };
+    return btn;
+  });
+  list.replaceChildren(...buttons);
+}
+
+function render() {
+  const code = currentLang();
+  const t = messages[code];
+  const result = calculateRentAdjustment(state);
+  state = result.config;
+
+  const pill = el('statusPill');
+  const statusMap = {
+    reduction: t.statusReduction,
+    increase: t.statusIncrease,
+    neutral: t.statusNeutral
+  };
+  pill.dataset.status = result.status;
+  pill.textContent = statusMap[result.status];
+
+  el('monthlyDelta').textContent = formatChf(result.deltaMonthly, true) + ' ' + t.perMonth;
+  const yrRounded = (result.deltaAnnual < -0.5 ? '−' : result.deltaAnnual > 0.5 ? '+' : '') +
+    'CHF ' + Math.round(Math.abs(result.deltaAnnual)).toLocaleString('en-US');
+  el('annualDelta').textContent = `${yrRounded} ${t.perYear} (${formatPct(result.totalPct)})`;
+  el('newRentValue').textContent = formatChf(result.newNetRent) + ' ' + t.perMonth;
+
+  // Sync inputs without clobbering active typing
+  const syncInput = (id, val) => {
+    const node = el(id);
+    if (node && document.activeElement !== node) node.value = String(val);
+  };
+  syncInput('netRent', state.netRent);
+  syncInput('oldRate', state.oldRate.toFixed(2));
+  syncInput('newRate', state.newRate.toFixed(2));
+  syncInput('cpiDelta', state.cpiDeltaPct);
+  syncInput('years', state.years);
+
+  el('cpiShareReadout').textContent = `${t.cpiSharePrefix} ${formatPct(result.cpiSharePct)}`;
+  el('costTotalReadout').textContent = `${t.costTotalPrefix} ${formatPct(result.costPct)}`;
+
+  for (const btn of document.querySelectorAll('[data-cost-rate]')) {
+    const active = Math.abs(Number(btn.dataset.costRate) - state.costAnnualPct) < 0.001;
+    btn.setAttribute('aria-pressed', String(active));
+  }
+
+  el('bdInterest').textContent = formatPct(result.interestPct);
+  el('bdInterestChf').textContent = formatChf(result.interestChf, true);
+  el('bdCpi').textContent = formatPct(result.cpiSharePct);
+  el('bdCpiChf').textContent = formatChf(result.cpiChf, true);
+  el('bdCost').textContent = formatPct(result.costPct);
+  el('bdCostChf').textContent = formatChf(result.costChf, true);
+  el('bdTotal').textContent = formatPct(result.totalPct);
+  el('bdTotal').className = 'num ' + (result.status === 'increase' ? 'danger-text' : 'accent-text');
+  el('bdTotalChf').textContent = formatChf(result.deltaMonthly, true);
+
+  renderImpactSvg(result, t);
+  renderLadder(result, t);
+}
+
+function updateState(patch) {
+  state = normalizeConfig({ ...state, ...patch });
+  saveState();
+  render();
+}
+
+// Event wiring
+el('rentDown').onclick = () => updateState({ netRent: state.netRent - 100 });
+el('rentUp').onclick = () => updateState({ netRent: state.netRent + 100 });
+el('netRent').oninput = () => {
+  const v = Number(el('netRent').value);
+  if (Number.isFinite(v) && v >= 100) updateState({ netRent: v });
+};
+el('netRent').onblur = () => { el('netRent').value = String(state.netRent); };
+
+el('oldRateDown').onclick = () => updateState({ oldRate: state.oldRate - 0.25 });
+el('oldRateUp').onclick = () => updateState({ oldRate: state.oldRate + 0.25 });
+el('oldRate').onchange = () => {
+  const v = Number(el('oldRate').value);
+  if (Number.isFinite(v)) updateState({ oldRate: v });
+};
+el('oldRate').onblur = () => { el('oldRate').value = state.oldRate.toFixed(2); };
+
+el('newRateDown').onclick = () => updateState({ newRate: state.newRate - 0.25 });
+el('newRateUp').onclick = () => updateState({ newRate: state.newRate + 0.25 });
+el('newRate').onchange = () => {
+  const v = Number(el('newRate').value);
+  if (Number.isFinite(v)) updateState({ newRate: v });
+};
+el('newRate').onblur = () => { el('newRate').value = state.newRate.toFixed(2); };
+
+el('setBwoNow').onclick = () => updateState({ newRate: BWO_CURRENT_RATE });
+
+el('cpiDown').onclick = () => updateState({ cpiDeltaPct: state.cpiDeltaPct - 0.2 });
+el('cpiUp').onclick = () => updateState({ cpiDeltaPct: state.cpiDeltaPct + 0.2 });
+el('cpiDelta').oninput = () => {
+  const v = Number(el('cpiDelta').value);
+  if (Number.isFinite(v)) updateState({ cpiDeltaPct: v });
+};
+el('cpiDelta').onblur = () => { el('cpiDelta').value = String(state.cpiDeltaPct); };
+
+el('yearsDown').onclick = () => updateState({ years: state.years - 0.5 });
+el('yearsUp').onclick = () => updateState({ years: state.years + 0.5 });
+el('years').oninput = () => {
+  const v = Number(el('years').value);
+  if (Number.isFinite(v) && v >= 0) updateState({ years: v });
+};
+el('years').onblur = () => { el('years').value = String(state.years); };
+
+for (const btn of document.querySelectorAll('[data-cost-rate]')) {
+  btn.onclick = () => updateState({ costAnnualPct: Number(btn.dataset.costRate) });
+}
+
+el('copySummary').onclick = async () => {
+  const t = messages[currentLang()];
+  const res = calculateRentAdjustment(state);
+  const text = t.summaryTemplate
+    .replace('{rent}', res.config.netRent.toFixed(2))
+    .replace('{oldRate}', res.config.oldRate.toFixed(2))
+    .replace('{newRate}', res.config.newRate.toFixed(2))
+    .replace('{intPct}', formatPct(res.interestPct).replace('%', ''))
+    .replace('{intChf}', res.interestChf.toFixed(2))
+    .replace('{cpiRaw}', res.config.cpiDeltaPct.toFixed(1))
+    .replace('{cpiPct}', formatPct(res.cpiSharePct).replace('%', ''))
+    .replace('{cpiChf}', res.cpiChf.toFixed(2))
+    .replace('{costRate}', res.config.costAnnualPct.toFixed(1))
+    .replace('{years}', String(res.config.years))
+    .replace('{costPct}', formatPct(res.costPct).replace('%', ''))
+    .replace('{costChf}', res.costChf.toFixed(2))
+    .replace('{totalPct}', formatPct(res.totalPct).replace('%', ''))
+    .replace('{deltaMo}', res.deltaMonthly.toFixed(2))
+    .replace('{deltaYr}', res.deltaAnnual.toFixed(0))
+    .replace('{newRent}', res.newNetRent.toFixed(2));
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      showToast(t.copied);
+    } else {
+      showToast(t.copyFallback);
+    }
+  } catch {
+    showToast(t.copyFallback);
+  }
+};
+
+el('resetBtn').onclick = () => {
+  lastUndoSnapshot = { ...state };
+  state = normalizeConfig(DEFAULT_CONFIG);
+  saveState();
+  render();
+  showToast(messages[currentLang()].resetDone, { durationMs: 4200, canUndo: true });
+};
+
+undoBtn.onclick = () => {
+  if (!lastUndoSnapshot) return;
+  state = normalizeConfig(lastUndoSnapshot);
+  lastUndoSnapshot = null;
+  saveState();
+  render();
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'has-action');
+  undoBtn.hidden = true;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+};
+
+document.addEventListener('keydown', event => {
+  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!dialog.open) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  }
+});
+
+window.addEventListener('error', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+window.addEventListener('unhandledrejection', () => {
+  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'ch-rent-ref-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey === event.metaKey || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
