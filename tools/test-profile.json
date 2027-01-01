@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "confirmed",
+  "device": "general",
+  "checkedVersion": "v003",
+  "sources": [
+    {
+      "id": "devices",
+      "kind": "approved",
+      "source": "webapp-kit/design.md",
+      "section": "適用範圍與裝置優先順序",
+      "scope": "瑞士聯邦住宅局（BWO）2026 參考利率（1.25%，OR Art. 269a / VMWG Art. 13 每 0.25pp 降 -2.91%／漲 +3.00%，兩階 -5.66%）與 40% LIK 通膨轉嫁（VMWG Art. 16）淨月租調整試算之四語（de-CH/fr-CH/en/zh-TW）桌機雙欄、手機觸控與 A4 列印",
+      "reason": "一般全裝置法規試算工具，支援桌機鍵鼠、手機觸控與離線單檔",
+      "version": "R219 r3"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "ch-rent-ref-2026",
+      "name": "輸入現行淨月租（CHF）、合約參考利率、BWO 現行參考利率與累積 LIK 通膨變動，即時試算參考利率降／漲幅、40% LIK 轉嫁、淨變動百分比、月／年差額與新淨月租，並支援情境預設、CSV 匯出與 A4 列印",
+      "sources": [
+        "devices"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": ["touch"],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": { "min": [360, 740], "sample": [390, 844], "max": [1024, 1366] },
+          "dpr": [1],
+          "minimum": "觸控目標 ≥ 44px，首屏即見 3 項核心指標（新淨月租、月差額、淨變動 %）且 360px 零溢位截斷",
+          "fallback": "保留完整數值輸入、四組情境預設與純文字複製區",
+          "reason": "瑞士房客與房東於手機端快速核對 BWO 1.25% 降租幅度與 40% LIK 抵銷"
+        },
+        {
+          "id": "landscape",
+          "level": "primary",
+          "mobile": true,
+          "inputs": ["touch"],
+          "hardware": [],
+          "orientation": "landscape",
+          "css": { "min": [740, 360], "sample": [844, 390], "max": [1366, 1024] },
+          "dpr": [1],
+          "minimum": "橫向旋轉後無水平溢位或遮擋，所有按鈕熱區 ≥ 36px",
+          "fallback": "保留垂直捲動與完整輸入結果對應",
+          "reason": "行動裝置橫向檢視與平板分割畫面"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": ["mouse", "keyboard"],
+          "hardware": [],
+          "orientation": "any",
+          "css": { "min": [640, 480], "sample": [1280, 800], "max": [1920, 1080] },
+          "dpr": [1],
+          "minimum": "1280×800 左輸入右結果雙欄一屏收盡，支援鍵盤輸入、CSV 匯出與乾淨 A4 列印",
+          "fallback": "窄視窗自動退回單欄堆疊，保留全部功能",
+          "reason": "桌面瀏覽器核對 BWO Referenzzinssatz 試算明細並匯出存證"
+        }
+      ]
+    }
+  ]
+}

@@ -1,236 +1,208 @@
 <!doctype html>
-<html lang="en">
+<html lang="de-CH" data-region="CH">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="CH Rent Reference Rate — Swiss Referenzzinssatz calculator (-2.91% / +3% per 0.25% step) with 40% CPI inflation and general cost pass-through.">
+  <meta name="theme-color" content="#2f5746">
+  <meta name="description" content="Calculate Switzerland BWO 1.25% reference interest rate (Referenzzinssatz, OR Art. 269a / VMWG Art. 13) rent reductions (-2.91% / -5.66%) or increases (+3.00%) plus 40% LIK CPI inflation pass-through offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="CH Rent Reference Rate">
-  <meta property="og:description" content="Estimate Swiss rent reductions or increases under VMWG Art. 12a/13/16 offline in your browser.">
-  <title>CH Rent Reference Rate</title>
+  <meta property="og:title" content="Referenzzinssatz &amp; Mietzins-Rechner (Schweiz 2026)">
+  <meta property="og:description" content="Offline calculator for Swiss BWO 1.25% reference interest rate rent adjustments (-2.91% / +3.00% per 0.25pp) and 40% LIK inflation offset.">
+  <title>Referenzzinssatz &amp; Mietzins-Rechner (Schweiz 2026)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
-  <script defer src="./versions.js"></script>
   <!-- /web:head -->
 </head>
 <body>
-  <main>
+  <a class="skip-link" href="#main" data-text="skipToMain">Zum Rechner springen</a>
+  <main id="main">
     <header class="topbar">
       <div class="brand">
         <div class="title-row">
-          <strong id="appTitle">CH Rent Reference Rate</strong>
-          <span class="region-badge" data-text="regionBadge">CH Only</span>
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M6.5 11.5L12 7l5.5 4.5V17h-3.5v-3.5h-4V17H6.5z" fill="none"></path>
+          </svg>
+          <strong data-text="appName">Referenzzinssatz CH 2026</strong>
         </div>
-        <span class="ver-wrap" dir="ltr">
-          <small id="version"></small>
-          <small class="beta-tag">· Beta</small>
-          <small class="byline">by TaiOne</small>
-        </span>
+        <span class="sub" data-text="appSub">BWO 1,25 % · OR Art. 269a / VMWG Art. 13 (−2,91 % / +3,00 %) · 40 % LIK</span>
       </div>
       <div class="top-actions">
-        <select id="language" aria-label="Language"></select>
-        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+        <label class="sr-only" for="langSelect" data-text="langLabel">Sprache</label>
+        <select id="langSelect" class="lang-select" aria-label="Sprache">
+          <option value="de-CH" selected>DE-CH</option>
+          <option value="fr-CH">FR-CH</option>
+          <option value="en">EN</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="ch-rent-ref-offline.html" data-text="offlineSave" data-title="offlineTitle">Offline-Version</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">Über</button>
       </div>
     </header>
 
-    <section class="card hero-card" aria-live="polite">
-      <div class="hero-head">
-        <span class="label" data-text="heroLabel">Estimated monthly rent change</span>
-        <div class="pill-group">
-          <span class="bwo-pill" data-text="bwoTag">BWO 2025–26: 1.25%</span>
-          <span id="statusPill" class="status-pill" data-status="reduction">Reduction eligible</span>
-        </div>
-      </div>
-      <div class="hero-metric">
-        <output id="monthlyDelta" dir="ltr">−CHF 0.00 / mo</output>
-        <span id="annualDelta" class="sub-metric" dir="ltr"></span>
-      </div>
-      <div class="hero-foot">
-        <span class="muted" data-text="newRentLabel">Estimated new net rent</span>
-        <strong id="newRentValue" class="num" dir="ltr">CHF 0.00</strong>
-      </div>
-      <div class="svg-wrap">
-        <svg id="impactSvg" viewBox="0 0 640 132" role="img" aria-label="Rent adjustment components chart"></svg>
-      </div>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">BWO 2026 (CH): Referenzzinssatz 1,25 % · −2,91 % Senkung / +3,00 % Erhöhung pro 0,25 %-Schritt · 40 % LIK-Teuerung</span>
+    </div>
+
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
+
+    <section class="mobile-summary-strip" aria-label="Mietzins Summary">
+      <div class="ms-item"><span data-text="msNewRent">Neue Miete</span><strong id="msNewRentVal">CHF 1'941.80</strong></div>
+      <div class="ms-item"><span data-text="msMonthlyDiff">Diff./Mt.</span><strong id="msMonthlyDiffVal">-CHF 58.20</strong></div>
+      <div class="ms-item"><span data-text="msNetPct">Netto %</span><strong id="msNetPctVal">-2.91%</strong></div>
     </section>
 
-    <section class="card controls-card">
-      <div class="field">
-        <label for="netRent" class="label" data-text="rentLabel">Current net rent (CHF / mo, excl. utilities)</label>
-        <div class="stepper">
-          <button id="rentDown" type="button" aria-label="-100">−100</button>
-          <input id="netRent" type="number" inputmode="decimal" min="100" max="50000" step="50" value="1800">
-          <button id="rentUp" type="button" aria-label="+100">+100</button>
-        </div>
-      </div>
-
-      <div class="num-grid">
-        <div class="field">
-          <label for="oldRate" class="label" data-text="oldRateLabel">Contract / last reset rate (%)</label>
-          <div class="stepper">
-            <button id="oldRateDown" type="button" aria-label="-0.25%">−0.25</button>
-            <input id="oldRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.75">
-            <button id="oldRateUp" type="button" aria-label="+0.25%">+0.25</button>
-          </div>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Nettomietzins, Referenzzinssatz &amp; LIK (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Zurücksetzen</button>
         </div>
 
-        <div class="field">
-          <div class="label-row">
-            <label for="newRate" class="label" data-text="newRateLabel">Current / target rate (%)</label>
-            <button id="setBwoNow" type="button" class="mini-pill" data-text="setBwoNow">Set 1.25% (Now)</button>
-          </div>
-          <div class="stepper">
-            <button id="newRateDown" type="button" aria-label="-0.25%">−0.25</button>
-            <input id="newRate" type="number" inputmode="decimal" min="0.25" max="8" step="0.25" value="1.25">
-            <button id="newRateUp" type="button" aria-label="+0.25%">+0.25</button>
-          </div>
+        <div class="preset-row" role="group" aria-label="Quick scenarios">
+          <button type="button" class="chip" data-preset="cutOneStep" data-text="presetCut1">1,50 % → 1,25 % (−2,91 %)</button>
+          <button type="button" class="chip" data-preset="cutTwoSteps" data-text="presetCut2">1,75 % → 1,25 % (−5,66 %)</button>
+          <button type="button" class="chip" data-preset="cutWithLik" data-text="presetCutLik">−0,25 % + 2,5 % LIK</button>
+          <button type="button" class="chip" data-preset="riseOneStep" data-text="presetRise1">1,25 % → 1,50 % (+3,00 %)</button>
         </div>
-      </div>
 
-      <div class="offsets-box">
-        <span class="label" data-text="offsetsHeading">Permitted landlord offsets (VMWG)</span>
-        <div class="num-grid">
+        <div class="fields-grid">
+          <div class="field field-wide">
+            <label for="currentNetRentChf" data-text="lblNetRent">Aktueller Nettomietzins (CHF / Mt.)</label>
+            <input id="currentNetRentChf" name="currentNetRentChf" type="text" inputmode="decimal" autocomplete="off" value="2000.00">
+            <small class="hint" data-text="hintNetRent">Monatliche Nettomiete ohne Nebenkosten (0.01–50000.00 CHF, ohne Tausenderzeichen).</small>
+          </div>
           <div class="field">
-            <label for="cpiDelta" class="label" data-text="cpiLabel">CPI / LIK change since reset (%)</label>
-            <div class="stepper">
-              <button id="cpiDown" type="button" aria-label="-0.2%">−0.2</button>
-              <input id="cpiDelta" type="number" inputmode="decimal" min="-10" max="30" step="0.1" value="0.8">
-              <button id="cpiUp" type="button" aria-label="+0.2%">+0.2</button>
-            </div>
-            <small id="cpiShareReadout" class="muted num"></small>
+            <label for="contractRefRatePct" data-text="lblContractRate">Vertrags-Referenzzinssatz (%)</label>
+            <input id="contractRefRatePct" name="contractRefRatePct" type="text" inputmode="decimal" autocomplete="off" value="1.50">
+            <small class="hint" data-text="hintContractRate">Zinssatz im Mietvertrag oder bei letzter Anpassung (0.25–5.00 %).</small>
           </div>
-
           <div class="field">
-            <label for="years" class="label" data-text="yearsLabel">Years since reset</label>
-            <div class="stepper">
-              <button id="yearsDown" type="button" aria-label="-0.5">−0.5</button>
-              <input id="years" type="number" inputmode="decimal" min="0" max="20" step="0.5" value="2">
-              <button id="yearsUp" type="button" aria-label="+0.5">+0.5</button>
-            </div>
-            <small id="costTotalReadout" class="muted num"></small>
+            <label for="currentBwoRefRatePct" data-text="lblBwoRate">Aktueller BWO-Referenzzinssatz (%)</label>
+            <input id="currentBwoRefRatePct" name="currentBwoRefRatePct" type="text" inputmode="decimal" autocomplete="off" value="1.25">
+            <small class="hint" data-text="hintBwoRate">Aktueller BWO-Referenzzinssatz 2026: 1.25 % (Bereich 0.25–5.00 %).</small>
+          </div>
+          <div class="field field-wide">
+            <label for="likInflationChangePct" data-text="lblLik">Kumulierte LIK-Teuerung seit letzter Anpassung (%)</label>
+            <input id="likInflationChangePct" name="likInflationChangePct" type="text" inputmode="decimal" autocomplete="off" value="0.00">
+            <small class="hint" data-text="hintLik">Veränderung des Landesindexes der Konsumentenpreise (−10.00 bis +20.00 %). Gesetzlich werden 40 % angerechnet (VMWG Art. 16).</small>
           </div>
         </div>
 
-        <div class="field">
-          <span class="label" data-text="costRateLabel">General cost pass-through</span>
-          <div class="seg-row" role="group">
-            <button type="button" class="seg-btn" data-cost-rate="0" data-text="costRateNone">0% / yr</button>
-            <button type="button" class="seg-btn" data-cost-rate="0.5" data-text="costRateStd">0.5% / yr (Std)</button>
-            <button type="button" class="seg-btn" data-cost-rate="1" data-text="costRateHigh">1.0% / yr</button>
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">In diesem Browser speichern</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Gespeicherte Daten löschen</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">Löschen bestätigen?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Abbrechen</button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="card chart-card">
-      <div class="chart-head">
-        <h2 class="chart-title" data-text="chartTitle">Adjustment Breakdown &amp; Rate Comparison</h2>
-      </div>
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">Mietzinsanpassung &amp; Ergebnis</h2>
+          <div class="action-row">
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Kopieren</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">CSV-Export</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Teilen</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">A4 drucken</button>
+          </div>
+        </div>
 
-      <div class="breakdown-grid">
-        <div class="bd-cell">
-          <span data-text="bdInterest">Interest (VMWG 13)</span>
-          <strong id="bdInterest" class="num" dir="ltr">0.00%</strong>
-          <small id="bdInterestChf" class="muted num" dir="ltr">CHF 0.00</small>
-        </div>
-        <div class="bd-cell">
-          <span data-text="bdCpi">40% CPI (VMWG 16)</span>
-          <strong id="bdCpi" class="num" dir="ltr">0.00%</strong>
-          <small id="bdCpiChf" class="muted num" dir="ltr">CHF 0.00</small>
-        </div>
-        <div class="bd-cell">
-          <span data-text="bdCost">General costs</span>
-          <strong id="bdCost" class="num" dir="ltr">0.00%</strong>
-          <small id="bdCostChf" class="muted num" dir="ltr">CHF 0.00</small>
-        </div>
-        <div class="bd-cell">
-          <span data-text="bdTotal">Net change</span>
-          <strong id="bdTotal" class="num accent-text" dir="ltr">0.00%</strong>
-          <small id="bdTotalChf" class="muted num" dir="ltr">CHF 0.00</small>
-        </div>
-      </div>
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
 
-      <div class="ladder-box">
-        <div class="ladder-head">
-          <span class="label" data-text="ladderHeading">Impact by reference rate</span>
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiNewRent">Neuer Nettomietzins</span>
+            <strong id="kpiNewRentVal" class="kpi-value">CHF 1'941.80</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiMonthly">Monatliche Änderung</span>
+            <strong id="kpiMonthlyVal" class="kpi-value">-CHF 58.20</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiNetPct">Netto-Anpassung (%)</span>
+            <strong id="kpiNetPctVal" class="kpi-value">-2.91%</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiAnnual">Jährliche Auswirkung</span>
+            <strong id="kpiAnnualVal" class="kpi-value">-CHF 698.40</strong>
+          </div>
         </div>
-        <div id="ladderList" class="ladder-list" role="group"></div>
-      </div>
 
-      <div class="action-row">
-        <button id="copySummary" type="button" class="btn-secondary">
-          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <span data-text="copySummary">Copy breakdown</span>
-        </button>
-        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
-      </div>
-      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">Gesetzliche Berechnung (OR Art. 269a / VMWG Art. 13 &amp; 16)</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowSteps">Zinsschritte (à 0,25 Prozentpunkte)</dt><dd id="rowStepsVal">—</dd></div>
+            <div><dt data-text="rowRefPct">Referenzzinssatz-Effekt (VMWG Art. 13)</dt><dd id="rowRefPctVal">—</dd></div>
+            <div><dt data-text="rowRefChf">Referenzzinssatz-Effekt (CHF / Mt.)</dt><dd id="rowRefChfVal">—</dd></div>
+            <div><dt data-text="rowLikPct">40 % LIK-Teuerungsausgleich (VMWG Art. 16)</dt><dd id="rowLikPctVal">—</dd></div>
+            <div><dt data-text="rowLikChf">40 % LIK-Ausgleich (CHF / Mt.)</dt><dd id="rowLikChfVal">—</dd></div>
+            <div><dt data-text="rowNetPct">Kombinierte Netto-Anpassung (%)</dt><dd id="rowNetPctVal">—</dd></div>
+            <div><dt data-text="rowMonthly">Monatliche Mietzinsänderung</dt><dd id="rowMonthlyVal">—</dd></div>
+            <div><dt data-text="rowAnnual">Jährliche Auswirkung (12 Monate)</dt><dd id="rowAnnualVal">—</dd></div>
+            <div><dt data-text="rowNewRent">Geschätzter neuer Nettomietzins</dt><dd id="rowNewRentVal">—</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Zwischenablage blockiert — Text unten markieren und kopieren:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Schließen</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Rechtsgrundlagen (CH 2026) &amp; Hinweise</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://www.bwo.admin.ch/bwo/de/home/mietrecht/referenzzinssatz.html" target="_blank" rel="noopener noreferrer">Bundesamt für Wohnungswesen (BWO / Admin.ch) — Hypothekarischer Referenzzinssatz (Aktuell 1,25 % &amp; Anpassungsregeln)</a></li>
+        <li><a href="https://www.ch.ch/en/housing/rent/rent-increase-and-reduction/" target="_blank" rel="noopener noreferrer">Swiss Confederation (ch.ch) — Rent Changes: Reference Interest Rate (−2.91 % / +3.00 %) &amp; 40 % CPI (LIK) Offset</a></li>
+      </ul>
     </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help &amp; Swiss Rules</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-
-    <button id="share" type="button" data-text="share">Share</button>
-
-    <section class="help-section">
-      <h3 data-text="lawHeading">2025–2026 Official Constants &amp; Formula</h3>
-      <p data-text="lawBody"></p>
-      <h3 data-text="noticeHeading">Important Timing Note</h3>
-      <p data-text="noticeBody"></p>
-      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
-      <p data-text="regionNotice"></p>
-    </section>
-
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">Über</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Schließen</button>
+    </div>
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Rule Set: <code>ch-bwo-rent-ref-2026</code> · <span id="activeVersion">v003</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="ch-rent-ref.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Automatische Online-Updates</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Nach Updates suchen</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-
-    <footer>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ch-rent-ref&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-
-  <div id="toast" popover="manual" role="status" aria-live="polite">
-    <span id="toastText"></span>
-    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
-  </div>
 </body>
 </html>

@@ -1,454 +1,481 @@
 'use strict';
 
-const el = id => document.getElementById(id);
-const storageKey = 'ch-rent-ref.language';
-const stateKey = 'ch-rent-ref.state.v1';
-const language = el('language');
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-const toastText = el('toastText');
-const undoBtn = el('undoBtn');
+(() => {
+  const calc = globalThis.chRentRefCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-let state = loadState();
-let lastUndoSnapshot = null;
-let toastTimer = 0;
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
+  const VALID_LANGS = ['de-CH', 'fr-CH', 'en', 'zh-TW'];
 
-function showToast(message, options = {}) {
-  if (!toast || !toastText) return;
-  const durationMs = options.durationMs ?? 1800;
-  clearTimeout(toastTimer);
-  toastText.textContent = String(message ?? '');
-  if (options.canUndo && undoBtn) {
-    undoBtn.hidden = false;
-    toast.classList.add('has-action');
-  } else if (undoBtn) {
-    undoBtn.hidden = true;
-    toast.classList.remove('has-action');
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
   }
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
-  }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show', 'has-action');
-    if (undoBtn) undoBtn.hidden = true;
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(stateKey);
-    if (!raw) return normalizeConfig(DEFAULT_CONFIG);
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return normalizeConfig(DEFAULT_CONFIG);
-    return normalizeConfig(parsed);
-  } catch {
-    return normalizeConfig(DEFAULT_CONFIG);
-  }
-}
-
-function saveState() {
-  try {
-    localStorage.setItem(stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
-  } catch {
-    // Ignore storage quota or private mode restrictions cleanly.
-  }
-}
-
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
-el('version').textContent = RELEASE;
-language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
-
-function currentLang() {
-  return choice || detectLanguage(navigator.languages, navigator.language);
-}
-
-function formatChf(amount, signed = false) {
-  const abs = Math.abs(amount).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-  if (!signed) return 'CHF ' + abs;
-  if (amount < -0.005) return '−CHF ' + abs;
-  if (amount > 0.005) return '+CHF ' + abs;
-  return 'CHF 0.00';
-}
-
-function formatPct(pct, signed = true) {
-  const abs = Math.abs(pct).toFixed(2) + '%';
-  if (!signed) return abs;
-  if (pct < -0.005) return '−' + abs;
-  if (pct > 0.005) return '+' + abs;
-  return '0.00%';
-}
-
-function translate() {
-  const code = currentLang();
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = 'ltr';
-  document.title = t.appTitle;
-  el('appTitle').textContent = t.appTitle;
-  language.options[0].textContent = t.auto;
-  language.value = choice || 'auto';
-  for (const id of ['language', 'help', 'close']) {
-    const node = el(id);
-    if (node) node.setAttribute('aria-label', t[id]);
-  }
-  for (const node of document.querySelectorAll('[data-text]')) {
-    const key = node.dataset.text;
-    if (Object.hasOwn(t, key)) node.textContent = t[key];
-  }
-  const moreApps = el('moreApps');
-  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : '';
-    const params = new URLSearchParams({ app: 'ch-rent-ref', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
-  }
-  render();
-}
-
-language.onchange = () => {
-  choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(storageKey, choice);
-    else localStorage.removeItem(storageKey);
-  } catch {}
-  if (location.protocol !== 'file:') {
-    const url = new URL(location.href);
-    url.searchParams.delete('lang');
-    history.replaceState(null, '', url);
-  }
-  translate();
-};
-
-window.addEventListener('languagechange', () => { if (!choice) translate(); });
-el('help').onclick = () => dialog.showModal();
-
-const shareBtn = el('share');
-if (shareBtn) {
-  shareBtn.onclick = async () => {
-    const t = messages[currentLang()];
-    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-    const title = document.title;
-    const summary = url ? `${title} — ${url}` : title;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share(url ? { title, text: title, url } : { title, text: title });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
       }
-    }
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(summary);
-        showToast(t.shareCopied);
-        return;
-      } catch {}
-    }
-    try {
-      const area = document.createElement('textarea');
-      area.value = summary;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      showToast(ok ? t.shareCopied : t.shareFailed);
-    } catch {
-      showToast(t.shareFailed);
-    }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
   };
-}
 
-function svgEl(tag, attrs = {}, text = '') {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-  if (text) node.textContent = text;
-  return node;
-}
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'de-CH';
+  let runtime = createDefaultState();
+  let drafts = {};
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let lastResult = null;
 
-function renderImpactSvg(result, t) {
-  const svg = el('impactSvg');
-  if (!svg) return;
-  const W = 640;
-  const H = 132;
-  const labelW = 148;
-  const rightPad = 92;
-  const plotW = W - labelW - rightPad;
-  const maxAbs = Math.max(4, Math.abs(result.interestPct), Math.abs(result.cpiSharePct + result.costPct), Math.abs(result.totalPct)) * 1.15;
-  const zeroX = labelW + plotW / 2;
-  const scale = (plotW / 2) / maxAbs;
-
-  const nodes = [];
-  // Zero vertical baseline
-  nodes.push(svgEl('line', {
-    x1: zeroX, y1: 12, x2: zeroX, y2: H - 12,
-    stroke: '#c6c3b6', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'
-  }));
-
-  const rows = [
-    {
-      label: t.chartLegendInterest,
-      pct: result.interestPct,
-      y: 22,
-      color: result.interestPct < 0 ? '#2f5746' : '#a63429'
-    },
-    {
-      label: t.chartLegendOffsets,
-      pct: result.cpiSharePct + result.costPct,
-      y: 56,
-      color: '#9a5b13'
-    },
-    {
-      label: t.chartLegendNet,
-      pct: result.totalPct,
-      y: 90,
-      color: result.totalPct < -0.05 ? '#2f5746' : result.totalPct > 0.05 ? '#a63429' : '#58635c'
-    }
-  ];
-
-  for (const row of rows) {
-    nodes.push(svgEl('text', {
-      x: 12, y: row.y + 15,
-      fill: '#58635c', 'font-size': 12, 'font-weight': 600
-    }, row.label));
-
-    nodes.push(svgEl('rect', {
-      x: labelW, y: row.y, width: plotW, height: 22, rx: 6,
-      fill: '#ebe8dd'
-    }));
-
-    const barW = Math.max(row.pct === 0 ? 2 : 4, Math.abs(row.pct) * scale);
-    const barX = row.pct < 0 ? zeroX - barW : zeroX;
-    nodes.push(svgEl('rect', {
-      x: barX, y: row.y, width: barW, height: 22, rx: 6,
-      fill: row.color
-    }));
-
-    nodes.push(svgEl('text', {
-      x: W - 12, y: row.y + 15,
-      'text-anchor': 'end', fill: '#222a26', 'font-size': 12, 'font-weight': 700
-    }, formatPct(row.pct)));
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m['de-CH'] || {};
   }
 
-  svg.replaceChildren(...nodes);
-}
-
-function renderLadder(result, t) {
-  const list = el('ladderList');
-  if (!list) return;
-  const rows = buildRateLadder(state);
-  const buttons = rows.map(row => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ladder-row';
-    btn.dataset.rate = row.rate.toFixed(2);
-    btn.setAttribute('aria-pressed', String(row.isSelected));
-
-    const head = document.createElement('strong');
-    head.textContent = row.rate.toFixed(2) + '%' + (row.isCurrentBwo ? ' · BWO' : '');
-    const sub = document.createElement('small');
-    sub.textContent = formatChf(row.deltaMonthly, true) + ' ' + t.perMonth + ' · ' + formatChf(row.newNetRent);
-    btn.append(head, sub);
-    btn.onclick = () => {
-      state = normalizeConfig({ ...state, newRate: row.rate });
-      saveState();
-      render();
-    };
-    return btn;
-  });
-  list.replaceChildren(...buttons);
-}
-
-function render() {
-  const code = currentLang();
-  const t = messages[code];
-  const result = calculateRentAdjustment(state);
-  state = result.config;
-
-  const pill = el('statusPill');
-  const statusMap = {
-    reduction: t.statusReduction,
-    increase: t.statusIncrease,
-    neutral: t.statusNeutral
-  };
-  pill.dataset.status = result.status;
-  pill.textContent = statusMap[result.status];
-
-  el('monthlyDelta').textContent = formatChf(result.deltaMonthly, true) + ' ' + t.perMonth;
-  const yrRounded = (result.deltaAnnual < -0.5 ? '−' : result.deltaAnnual > 0.5 ? '+' : '') +
-    'CHF ' + Math.round(Math.abs(result.deltaAnnual)).toLocaleString('en-US');
-  el('annualDelta').textContent = `${yrRounded} ${t.perYear} (${formatPct(result.totalPct)})`;
-  el('newRentValue').textContent = formatChf(result.newNetRent) + ' ' + t.perMonth;
-
-  // Sync inputs without clobbering active typing
-  const syncInput = (id, val) => {
-    const node = el(id);
-    if (node && document.activeElement !== node) node.value = String(val);
-  };
-  syncInput('netRent', state.netRent);
-  syncInput('oldRate', state.oldRate.toFixed(2));
-  syncInput('newRate', state.newRate.toFixed(2));
-  syncInput('cpiDelta', state.cpiDeltaPct);
-  syncInput('years', state.years);
-
-  el('cpiShareReadout').textContent = `${t.cpiSharePrefix} ${formatPct(result.cpiSharePct)}`;
-  el('costTotalReadout').textContent = `${t.costTotalPrefix} ${formatPct(result.costPct)}`;
-
-  for (const btn of document.querySelectorAll('[data-cost-rate]')) {
-    const active = Math.abs(Number(btn.dataset.costRate) - state.costAnnualPct) < 0.001;
-    btn.setAttribute('aria-pressed', String(active));
+  function formatChfRappen(rappen, signed = false) {
+    const n = Number(rappen);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const sep = (currentLang === 'de-CH' || currentLang === 'fr-CH') ? "'" : ',';
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+    const prefix = neg ? '-CHF ' : (signed && abs > 0 ? '+CHF ' : 'CHF ');
+    return prefix + grouped + '.' + rem;
   }
 
-  el('bdInterest').textContent = formatPct(result.interestPct);
-  el('bdInterestChf').textContent = formatChf(result.interestChf, true);
-  el('bdCpi').textContent = formatPct(result.cpiSharePct);
-  el('bdCpiChf').textContent = formatChf(result.cpiChf, true);
-  el('bdCost').textContent = formatPct(result.costPct);
-  el('bdCostChf').textContent = formatChf(result.costChf, true);
-  el('bdTotal').textContent = formatPct(result.totalPct);
-  el('bdTotal').className = 'num ' + (result.status === 'increase' ? 'danger-text' : 'accent-text');
-  el('bdTotalChf').textContent = formatChf(result.deltaMonthly, true);
+  function formatPctBps(bps, signed = true) {
+    const n = Number(bps);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const sign = neg ? '-' : (signed && abs > 0 ? '+' : '');
+    return `${sign}${whole}.${rem}%`;
+  }
 
-  renderImpactSvg(result, t);
-  renderLadder(result, t);
-}
+  function formatSteps(steps) {
+    const n = Number(steps);
+    if (!Number.isFinite(n)) return '—';
+    const sign = n > 0 ? '+' : '';
+    return `${sign}${n} ${getDict().stepUnit || '× 0.25pp'}`;
+  }
 
-function updateState(patch) {
-  state = normalizeConfig({ ...state, ...patch });
-  saveState();
-  render();
-}
+  function setLang(lang, persist = true) {
+    currentLang = VALID_LANGS.includes(lang) ? lang : 'de-CH';
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = 'ltr';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
 
-// Event wiring
-el('rentDown').onclick = () => updateState({ netRent: state.netRent - 100 });
-el('rentUp').onclick = () => updateState({ netRent: state.netRent + 100 });
-el('netRent').oninput = () => {
-  const v = Number(el('netRent').value);
-  if (Number.isFinite(v) && v >= 100) updateState({ netRent: v });
-};
-el('netRent').onblur = () => { el('netRent').value = String(state.netRent); };
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
 
-el('oldRateDown').onclick = () => updateState({ oldRate: state.oldRate - 0.25 });
-el('oldRateUp').onclick = () => updateState({ oldRate: state.oldRate + 0.25 });
-el('oldRate').onchange = () => {
-  const v = Number(el('oldRate').value);
-  if (Number.isFinite(v)) updateState({ oldRate: v });
-};
-el('oldRate').onblur = () => { el('oldRate').value = state.oldRate.toFixed(2); };
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
 
-el('newRateDown').onclick = () => updateState({ newRate: state.newRate - 0.25 });
-el('newRateUp').onclick = () => updateState({ newRate: state.newRate + 0.25 });
-el('newRate').onchange = () => {
-  const v = Number(el('newRate').value);
-  if (Number.isFinite(v)) updateState({ newRate: v });
-};
-el('newRate').onblur = () => { el('newRate').value = state.newRate.toFixed(2); };
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
 
-el('setBwoNow').onclick = () => updateState({ newRate: BWO_CURRENT_RATE });
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
 
-el('cpiDown').onclick = () => updateState({ cpiDeltaPct: state.cpiDeltaPct - 0.2 });
-el('cpiUp').onclick = () => updateState({ cpiDeltaPct: state.cpiDeltaPct + 0.2 });
-el('cpiDelta').oninput = () => {
-  const v = Number(el('cpiDelta').value);
-  if (Number.isFinite(v)) updateState({ cpiDeltaPct: v });
-};
-el('cpiDelta').onblur = () => { el('cpiDelta').value = String(state.cpiDeltaPct); };
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
+    }
 
-el('yearsDown').onclick = () => updateState({ years: state.years - 0.5 });
-el('yearsUp').onclick = () => updateState({ years: state.years + 0.5 });
-el('years').oninput = () => {
-  const v = Number(el('years').value);
-  if (Number.isFinite(v) && v >= 0) updateState({ years: v });
-};
-el('years').onblur = () => { el('years').value = String(state.years); };
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
+    }
 
-for (const btn of document.querySelectorAll('[data-cost-rate]')) {
-  btn.onclick = () => updateState({ costAnnualPct: Number(btn.dataset.costRate) });
-}
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
+    }
 
-el('copySummary').onclick = async () => {
-  const t = messages[currentLang()];
-  const res = calculateRentAdjustment(state);
-  const text = t.summaryTemplate
-    .replace('{rent}', res.config.netRent.toFixed(2))
-    .replace('{oldRate}', res.config.oldRate.toFixed(2))
-    .replace('{newRate}', res.config.newRate.toFixed(2))
-    .replace('{intPct}', formatPct(res.interestPct).replace('%', ''))
-    .replace('{intChf}', res.interestChf.toFixed(2))
-    .replace('{cpiRaw}', res.config.cpiDeltaPct.toFixed(1))
-    .replace('{cpiPct}', formatPct(res.cpiSharePct).replace('%', ''))
-    .replace('{cpiChf}', res.cpiChf.toFixed(2))
-    .replace('{costRate}', res.config.costAnnualPct.toFixed(1))
-    .replace('{years}', String(res.config.years))
-    .replace('{costPct}', formatPct(res.costPct).replace('%', ''))
-    .replace('{costChf}', res.costChf.toFixed(2))
-    .replace('{totalPct}', formatPct(res.totalPct).replace('%', ''))
-    .replace('{deltaMo}', res.deltaMonthly.toFixed(2))
-    .replace('{deltaYr}', res.deltaAnnual.toFixed(0))
-    .replace('{newRent}', res.newNetRent.toFixed(2));
-  try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      showToast(t.copied);
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
+    }
+  }
+
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
+
+    syncInputsToDom();
+    renderAlerts();
+
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msNewRentVal', 'msMonthlyDiffVal', 'msNetPctVal',
+      'kpiNewRentVal', 'kpiMonthlyVal', 'kpiNetPctVal', 'kpiAnnualVal',
+      'rowStepsVal', 'rowRefPctVal', 'rowRefChfVal', 'rowLikPctVal', 'rowLikChfVal',
+      'rowNetPctVal', 'rowMonthlyVal', 'rowAnnualVal', 'rowNewRentVal'
+    ];
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
+    }
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    setText('msNewRentVal', formatChfRappen(res.newNetRentChf, false));
+    setText('msMonthlyDiffVal', formatChfRappen(res.monthlyChangeChf, true));
+    setText('msNetPctVal', formatPctBps(res.netChangePctBps, true));
+
+    setText('kpiNewRentVal', formatChfRappen(res.newNetRentChf, false));
+    setText('kpiMonthlyVal', formatChfRappen(res.monthlyChangeChf, true));
+    setText('kpiNetPctVal', formatPctBps(res.netChangePctBps, true));
+    setText('kpiAnnualVal', formatChfRappen(res.annualChangeChf, true));
+
+    setText('rowStepsVal', formatSteps(res.steps));
+    setText('rowRefPctVal', formatPctBps(res.refPctBps, true));
+    setText('rowRefChfVal', formatChfRappen(res.refChangeChf, true));
+    setText('rowLikPctVal', formatPctBps(res.likPctBps, true));
+    setText('rowLikChfVal', formatChfRappen(res.likChangeChf, true));
+    setText('rowNetPctVal', formatPctBps(res.netChangePctBps, true));
+    setText('rowMonthlyVal', formatChfRappen(res.monthlyChangeChf, true));
+    setText('rowAnnualVal', formatChfRappen(res.annualChangeChf, true));
+    setText('rowNewRentVal', formatChfRappen(res.newNetRentChf, false));
+
+    let bannerCls = 'status-info';
+    let bannerMsg = d.stNeutral;
+    if (res.isReduction) {
+      bannerCls = 'status-ok';
+      bannerMsg = d.stReduction;
+    } else if (res.isIncrease) {
+      bannerCls = 'status-warn';
+      bannerMsg = d.stIncrease;
+    }
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
+    }
+  }
+
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
     } else {
-      showToast(t.copyFallback);
+      drafts = { ...drafts, [id]: raw };
     }
-  } catch {
-    showToast(t.copyFallback);
+    render();
   }
-};
 
-el('resetBtn').onclick = () => {
-  lastUndoSnapshot = { ...state };
-  state = normalizeConfig(DEFAULT_CONFIG);
-  saveState();
-  render();
-  showToast(messages[currentLang()].resetDone, { durationMs: 4200, canUndo: true });
-};
-
-undoBtn.onclick = () => {
-  if (!lastUndoSnapshot) return;
-  state = normalizeConfig(lastUndoSnapshot);
-  lastUndoSnapshot = null;
-  saveState();
-  render();
-  clearTimeout(toastTimer);
-  toast.classList.remove('show', 'has-action');
-  undoBtn.hidden = true;
-  if (typeof toast.hidePopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
+    return [
+      d.title,
+      `${d.lblNetRent}: CHF ${runtime.currentNetRentChf} | ${d.lblContractRate}: ${runtime.contractRefRatePct}% -> ${runtime.currentBwoRefRatePct}% | LIK: ${runtime.likInflationChangePct}%`,
+      `${d.rowRefPct}: ${formatPctBps(r.refPctBps)} | ${d.rowLikPct}: ${formatPctBps(r.likPctBps)} | ${d.rowNetPct}: ${formatPctBps(r.netChangePctBps)}`,
+      `${d.kpiMonthly}: ${formatChfRappen(r.monthlyChangeChf, true)} | ${d.kpiAnnual}: ${formatChfRappen(r.annualChangeChf, true)} | ${d.kpiNewRent}: ${formatChfRappen(r.newNetRentChf, false)}`
+    ].join('\n');
   }
-};
 
-document.addEventListener('keydown', event => {
-  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (!dialog.open) {
-      event.preventDefault();
-      dialog.showModal();
-    }
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'de-CH' ? 'Position' : (currentLang === 'fr-CH' ? 'Poste' : 'Metric'));
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'de-CH' ? 'Wert' : (currentLang === 'fr-CH' ? 'Valeur' : 'Value'));
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblNetRent, runtime.currentNetRentChf],
+      [d.lblContractRate, runtime.contractRefRatePct],
+      [d.lblBwoRate, runtime.currentBwoRefRatePct],
+      [d.lblLik, runtime.likInflationChangePct],
+      [d.rowSteps, formatSteps(r.steps)],
+      [d.rowRefPct, formatPctBps(r.refPctBps)],
+      [d.rowRefChf, formatChfRappen(r.refChangeChf, true)],
+      [d.rowLikPct, formatPctBps(r.likPctBps)],
+      [d.rowLikChf, formatChfRappen(r.likChangeChf, true)],
+      [d.rowNetPct, formatPctBps(r.netChangePctBps)],
+      [d.rowMonthly, formatChfRappen(r.monthlyChangeChf, true)],
+      [d.rowAnnual, formatChfRappen(r.annualChangeChf, true)],
+      [d.rowNewRent, formatChfRappen(r.newNetRentChf, false)]
+    ];
+    shell.exportCsvFile('ch-rent-ref-2026.csv', rows);
+    showToast(d.csvDone);
   }
-});
 
-window.addEventListener('error', () => {
-  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
-});
-window.addEventListener('unhandledrejection', () => {
-  showToast('Unexpected error. Use Reset if display looks wrong.', { durationMs: 3000 });
-});
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
 
-translate();
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && VALID_LANGS.includes(savedLang.value))
+      ? savedLang.value
+      : 'de-CH';
+
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
+
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
+      }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
+
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
+
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
+      }
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('ch-rent-ref', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

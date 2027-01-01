@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "ch-rent-ref",
+  "defaultLang": "de-CH",
+  "accent": "#2f5746",
+  "accentSoft": "#e6eee9",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "5ffc676a63f43653cc79d6f62c1496e9c8d30b295829186ab3a067b7121b8d46",
+    "site.js": "310d22c68bbe174a4613c6cddcf51029573498cc8becc72c3b721fc0923556c7",
+    "download.js": "4ad3e2c42e715fd305188b8f5adf0807a96252043a29f3bb063026344b1fe8ee",
+    "style.css": "37c58ec8386cc240f3090186a87de347858a9af75ad979898b48a1247803f9a6"
+  }
+}

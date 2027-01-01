@@ -7,7 +7,7 @@
 - **Active Law Window**: `2026-01-01` to `2026-12-31`
 - **Review Due (`reviewDue`)**: `2027-03-01`
 - **Currency & Rounding**: CHF; rounded half-up to 2 decimal places (`r2`).
-- **R0 Status**: `DRAFT`
+- **R0 Status**: `R0-VERIFIED`
 
 ## 2. Official Primary Sources
 | ID | Authority | Document / Page | Official URL |
@@ -48,10 +48,11 @@ newNetRentChf = round2(currentNetRentChf * (1 + netChangePct / 100))
 5. **Case 5 (CHF 2,000, -0.25pp (-2.91%) + 2.5% LIK (+1.00%) -> net -1.91% = -CHF 38.20 -> CHF 1,961.80)**: `currentNetRentChf=2000, contractRefRatePct=1.50, currentBwoRefRatePct=1.25, likInflationChangePct=2.5, netChangePct=-1.91, newNetRentChf=1961.8` (S1, S2).
 
 ## 5. Uncertainties & Open Questions
-- Runtime discrepancy (`MISMATCH`, `LOW`): 2026 BWO constants (`1.25%`, `40%` CPI pass-through, `+3%` / `-3/103` steps) match, but `calc.js:107-116` keeps unrounded floats (`CHF 1941.75 / 1886.79 / 1961.75` vs `round2` `1941.80 / 1886.80 / 1961.80` on Cases 1, 2, 5) and `calc.js:10-18` defaults to `+1.00%` general cost offset (`0.5%/yr × 2y`).
+- None.
 
 ## 6. Change Verification Gate Log
 | Date | Verified By | Status | Summary | Sources Checked |
 |---|---|---|---|---|
 | 2026-12-31 | codex-law-backfill | `verified-enacted-in-force` | Verified Switzerland BWO 1.25% reference interest rate rent adjustment (-2.91%/+3.00% per 0.25pp) and 40% LIK inflation pass-through across 5 independent spot checks before runtime audit. | S1, S2 |
 | 2026-12-31 | R0 Auditor P2-T3-B6 CH-DE | `implementation-bug` | MISMATCH (LOW): 2026 constants match, but calc.js:107-116 keeps unrounded floats (CHF 1941.75/1886.79/1961.75 vs round2) and defaults to +1.00% general cost offset. | S1, S2 |
+| 2027-01-01 | T3-LOW #15 Remediator | `verified-enacted-in-force` | Upgraded `ch-rent-ref` (v003) to `calculator-kit v1.2` (`v1.1.0-shell`) with single-source-of-truth `descriptor.json` using exact BigInt Rappen & bps `HALF_UP` rounding (`1941.80 / 1886.80 / 1961.80` on Cases 1, 2, 5), removed hidden `+1.00%` default general cost offset, and verified 34 independent hand-calculated Oracles across `calc.js` and native descriptor engine. | S1, S2 |

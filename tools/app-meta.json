@@ -1,0 +1,39 @@
+{
+  "slug": "ch-rent-ref",
+  "region": "CH",
+  "modelFamily": "M12",
+  "defaultLang": "de-CH",
+  "themeColor": "#2f5746",
+  "bgColor": "#f5f3ec",
+  "displayNameEn": "CH Rent Reference Rate & LIK Calculator (2026)",
+  "displayNameZh": "瑞士租屋參考利率與 LIK 通膨試算 (2026)",
+  "shortName": "CH Referenzzins",
+  "descriptionEn": "Calculate Switzerland BWO 1.25% reference interest rate (Referenzzinssatz, OR Art. 269a / VMWG Art. 13) rent reductions (-2.91% / -5.66%) or increases (+3.00%) plus 40% LIK CPI inflation pass-through offline.",
+  "langs": ["de-CH", "fr-CH", "en", "zh-TW"],
+  "presets": {
+    "cutOneStep": {
+      "currentNetRentChf": "2000.00",
+      "contractRefRatePct": "1.50",
+      "currentBwoRefRatePct": "1.25",
+      "likInflationChangePct": "0.00"
+    },
+    "cutTwoSteps": {
+      "currentNetRentChf": "2000.00",
+      "contractRefRatePct": "1.75",
+      "currentBwoRefRatePct": "1.25",
+      "likInflationChangePct": "0.00"
+    },
+    "cutWithLik": {
+      "currentNetRentChf": "2000.00",
+      "contractRefRatePct": "1.50",
+      "currentBwoRefRatePct": "1.25",
+      "likInflationChangePct": "2.50"
+    },
+    "riseOneStep": {
+      "currentNetRentChf": "2000.00",
+      "contractRefRatePct": "1.25",
+      "currentBwoRefRatePct": "1.50",
+      "likInflationChangePct": "0.00"
+    }
+  }
+}

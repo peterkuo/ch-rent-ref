@@ -1,0 +1,213 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": "'",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": 0,
+    "grouped": [
+      "2'000.00",
+      null
+    ],
+    "min": "0",
+    "max": "5000000",
+    "extra": [
+      [
+        "0",
+        0
+      ],
+      [
+        "2000",
+        200000
+      ],
+      [
+        "2000.00",
+        200000
+      ],
+      [
+        "1850.50",
+        185050
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "2000.123",
+        null
+      ]
+    ],
+    "basis": "CH-CHF-RENT: Strict non-negative CHF net rent parser (0.01..50000.00, 2 decimal places / Rappen, ungrouped, unsigned)"
+  },
+  "fields": {
+    "currentNetRentField": {
+      "field": "currentNetRentChf",
+      "outputId": "newNetRentChf",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "2000.00",
+        194180
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0.00",
+          null
+        ],
+        [
+          "-100.00",
+          null
+        ],
+        [
+          "50000.01",
+          null
+        ],
+        [
+          "2'000.00",
+          null
+        ],
+        [
+          "2000.123",
+          null
+        ]
+      ],
+      "basis": "Current monthly net rent (Nettomietzins) in CHF (0.01..50000.00, ungrouped, <=2dp)"
+    },
+    "contractRefRateField": {
+      "field": "contractRefRatePct",
+      "outputId": "refPctBps",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "1.75",
+        -566
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0.24",
+          null
+        ],
+        [
+          "5.01",
+          null
+        ],
+        [
+          "-1.25",
+          null
+        ],
+        [
+          "1.255",
+          null
+        ]
+      ],
+      "basis": "Contract reference interest rate (%) in statutory 0.25..5.00 band (<=2dp)"
+    },
+    "currentBwoRefRateField": {
+      "field": "currentBwoRefRatePct",
+      "outputId": "refPctBps",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "1.25",
+        -291
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0.24",
+          null
+        ],
+        [
+          "5.01",
+          null
+        ],
+        [
+          "-1.25",
+          null
+        ],
+        [
+          "1.255",
+          null
+        ]
+      ],
+      "basis": "Active BWO reference interest rate (%) in statutory 0.25..5.00 band (<=2dp)"
+    },
+    "likInflationChangeField": {
+      "field": "likInflationChangePct",
+      "outputId": "likPctBps",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "2.50",
+        100
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-10.01",
+          null
+        ],
+        [
+          "20.01",
+          null
+        ],
+        [
+          "2.505",
+          null
+        ]
+      ],
+      "basis": "Cumulative Swiss CPI (LIK) change (%) signed (-10.00..20.00, <=2dp)"
+    }
+  },
+  "boundaries": {
+    "stepRoundingDownCliff": {
+      "field": "currentBwoRefRatePct",
+      "outputId": "steps",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "1.37",
+        -1
+      ],
+      "at": [
+        "1.38",
+        0
+      ],
+      "after": [
+        "1.50",
+        0
+      ],
+      "basis": "HALF_UP step rounding on 1.50% contract rate: 1.37% (-0.13pp) -> -1 step; 1.38% (-0.12pp) -> 0 steps"
+    },
+    "likHalfUpCliff": {
+      "field": "likInflationChangePct",
+      "outputId": "likPctBps",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "1.01",
+        40
+      ],
+      "at": [
+        "1.02",
+        41
+      ],
+      "after": [
+        "2.50",
+        100
+      ],
+      "basis": "40% LIK pass-through HALF_UP rounding: 1.01% -> 0.404% (40 bps); 1.02% -> 0.408% (41 bps)"
+    }
+  }
+}

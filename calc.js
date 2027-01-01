@@ -1,184 +1,151 @@
-'use strict';
+/* Auto-generated single-engine calc.js by webapp-kit/tools/compile-calc.mjs (v1.2).
+ * Source of truth: tools/calculator-kit/descriptor.json -> calc-descriptor.js + calc-kit.js.
+ */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+  root.chRentRefCalc = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, (root) => {
+  'use strict';
 
-// Official Swiss Tenancy Law constants (OR Art. 269a / VMWG Art. 12a, 13, 16; BWO 2025-2026)
-const BWO_CURRENT_RATE = 1.25;
-const MIN_RATE = 0.25;
-const MAX_RATE = 8.0;
-const RATE_STEP = 0.25;
-const CPI_PASS_THROUGH = 0.4; // VMWG Art. 16: max 40% of LIK/CPI change
+  const CK = (typeof module === 'object' && module.exports)
+    ? require('./calc-kit.js')
+    : root.CalculatorKit;
+  const DESC = (typeof module === 'object' && module.exports)
+    ? require('./calc-descriptor.js')
+    : root.CalculatorDescriptor;
 
-const DEFAULT_CONFIG = Object.freeze({
-  schemaVersion: 1,
-  netRent: 1800,
-  oldRate: 1.75,
-  newRate: BWO_CURRENT_RATE,
-  cpiDeltaPct: 0.8,
-  costAnnualPct: 0.5,
-  years: 2
+  if (!CK || !DESC) {
+    throw new Error('ch-rent-ref: calc-kit.js and calc-descriptor.js must be loaded before calc.js');
+  }
+
+  const engine = CK.createCalculatorEngine(DESC);
+
+  const LAW_META = Object.freeze({
+    ruleSetId: "ch-bwo-rent-ref-2026",
+    region: "CH",
+    taxYear: 2026,
+    effectiveFrom: "2026-01-01",
+    effectiveTo: "2026-12-31",
+    reviewDue: "2027-03-01",
+    authority: "Bundesamt für Wohnungswesen (BWO / Admin.ch) — OR Art. 269a / VMWG Art. 13 & Art. 16",
+    officialUrl: "https://www.bwo.admin.ch/bwo/de/home/mietrecht/referenzzinssatz.html",
+    currency: "CHF",
+    timeZone: "Europe/Zurich"
+  });
+
+  const STORAGE_KEYS = Object.freeze({
+    stateV2: 'ch-rent-ref-state-v2',
+    mirrorV2: 'ch-rent-ref-mirror-v2',
+    optIn: 'ch-rent-ref-optin-v2',
+    optInGen: 'ch-rent-ref-optingen-v2',
+    lang: 'ch-rent-ref-lang-v1'
+  });
+
+  const DEFAULTS = Object.freeze({
+  "currentNetRentChf": "2000.00",
+  "contractRefRatePct": "1.50",
+  "currentBwoRefRatePct": "1.25",
+  "likInflationChangePct": "0.00"
 });
 
-function clamp(val, min, max) {
-  return Math.min(max, Math.max(min, val));
-}
-
-function snapRate(rate) {
-  const n = Number(rate);
-  if (!Number.isFinite(n)) return BWO_CURRENT_RATE;
-  const snapped = Math.round(n / RATE_STEP) * RATE_STEP;
-  return Number(clamp(snapped, MIN_RATE, MAX_RATE).toFixed(2));
-}
-
-// VMWG Art. 13 Abs. 1 step rates per 0.25% movement:
-// <= 5.00%: 3.0% | (5.00%, 6.00%]: 2.5% | > 6.00%: 2.0%
-function stepRatePct(upperRate) {
-  if (upperRate <= 5.0 + 1e-9) return 3.0;
-  if (upperRate <= 6.0 + 1e-9) return 2.5;
-  return 2.0;
-}
-
-function computeInterestEffect(oldRate, newRate) {
-  const from = snapRate(oldRate);
-  const to = snapRate(newRate);
-  const steps = Math.round(Math.abs(to - from) / RATE_STEP);
-  if (steps === 0) {
-    return { from, to, steps: 0, direction: 'none', interestPct: 0, upwardEquivPct: 0 };
+  const PRESETS = Object.freeze({
+  "cutOneStep": {
+    "currentNetRentChf": "2000.00",
+    "contractRefRatePct": "1.50",
+    "currentBwoRefRatePct": "1.25",
+    "likInflationChangePct": "0.00"
+  },
+  "cutTwoSteps": {
+    "currentNetRentChf": "2000.00",
+    "contractRefRatePct": "1.75",
+    "currentBwoRefRatePct": "1.25",
+    "likInflationChangePct": "0.00"
+  },
+  "cutWithLik": {
+    "currentNetRentChf": "2000.00",
+    "contractRefRatePct": "1.50",
+    "currentBwoRefRatePct": "1.25",
+    "likInflationChangePct": "2.50"
+  },
+  "riseOneStep": {
+    "currentNetRentChf": "2000.00",
+    "contractRefRatePct": "1.25",
+    "currentBwoRefRatePct": "1.50",
+    "likInflationChangePct": "0.00"
   }
-  const low = Math.min(from, to);
-  const high = Math.max(from, to);
-  let upwardEquivPct = 0;
-  for (let i = 0; i < steps; i++) {
-    const upper = Number((low + (i + 1) * RATE_STEP).toFixed(2));
-    upwardEquivPct += stepRatePct(upper);
+});
+
+  const DEFAULT_EVAL_DATE = '2026-06-01';
+
+  function createDefaultRuntimeState() {
+    return { ...DEFAULTS };
   }
-  if (to > from) {
-    return {
-      from,
-      to,
-      steps,
-      direction: 'increase',
-      interestPct: upwardEquivPct,
-      upwardEquivPct
+
+  function normalizeOutputVal(v) {
+    if (typeof v === 'bigint') {
+      const n = Number(v);
+      return Number.isSafeInteger(n) ? n : v.toString();
+    }
+    return v;
+  }
+
+  function evaluate(input, options) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      return { ok: false, reason: 'invalid-input', errorField: null, errors: [] };
+    }
+    const evalDate = (options && Object.prototype.hasOwnProperty.call(options, 'evaluationDate') && options.evaluationDate !== undefined)
+      ? options.evaluationDate
+      : DEFAULT_EVAL_DATE;
+
+    const res = engine.evaluate(input, { evaluationDate: evalDate });
+    if (!res || !res.actionsAllowed) {
+      const firstErr = Array.isArray(res?.errors) && res.errors.length ? res.errors[0] : null;
+      return {
+        ok: false,
+        reason: res?.reason || firstErr?.code || 'validation-error',
+        errorField: res?.errorField || firstErr?.field || (res?.reason === 'invalid-evaluation-date' ? 'evaluationDate' : null),
+        errors: res?.errors || []
+      };
+    }
+
+    const out = {
+      ok: true,
+      ruleSetId: res.snapshot.ruleSetId,
+      evaluationDate: res.snapshot.evaluationDate
     };
+    for (const [k, v] of Object.entries(res.snapshot.outputs || {})) {
+      out[k] = normalizeOutputVal(v);
+    }
+    return out;
   }
-  // Reverse calculation for reductions (VMWG Art. 13): -U / (100 + U) * 100
-  // e.g. 1 step (-0.25% below 5%): -3/103 = -2.9126%; 2 steps: -6/106 = -5.6604%
-  const reductionPct = -(upwardEquivPct / (100 + upwardEquivPct)) * 100;
-  return {
-    from,
-    to,
-    steps,
-    direction: 'reduction',
-    interestPct: reductionPct,
-    upwardEquivPct
-  };
-}
 
-function normalizeConfig(raw) {
-  const input = raw && typeof raw === 'object' ? raw : {};
-  const rentRaw = Number(input.netRent);
-  const netRent = Number.isFinite(rentRaw)
-    ? Math.round(clamp(rentRaw, 100, 50000) * 20) / 20
-    : DEFAULT_CONFIG.netRent;
-  const oldRate = Number.isFinite(Number(input.oldRate)) ? snapRate(input.oldRate) : DEFAULT_CONFIG.oldRate;
-  const newRate = Number.isFinite(Number(input.newRate)) ? snapRate(input.newRate) : DEFAULT_CONFIG.newRate;
-  const cpiRaw = Number(input.cpiDeltaPct);
-  const cpiDeltaPct = Number.isFinite(cpiRaw)
-    ? Number(clamp(cpiRaw, -10, 30).toFixed(1))
-    : DEFAULT_CONFIG.cpiDeltaPct;
-  const costRaw = Number(input.costAnnualPct);
-  const costAnnualPct = Number.isFinite(costRaw)
-    ? Number(clamp(costRaw, 0, 2).toFixed(2))
-    : DEFAULT_CONFIG.costAnnualPct;
-  const yearsRaw = Number(input.years);
-  const years = Number.isFinite(yearsRaw)
-    ? Number((Math.round(clamp(yearsRaw, 0, 20) * 2) / 2).toFixed(1))
-    : DEFAULT_CONFIG.years;
-
-  return {
-    schemaVersion: 1,
-    netRent,
-    oldRate,
-    newRate,
-    cpiDeltaPct,
-    costAnnualPct,
-    years
-  };
-}
-
-// Swiss courts & Mieterverband combine Referenzzinssatz + 40% CPI + general costs strictly additively.
-function calculateRentAdjustment(rawConfig) {
-  const config = normalizeConfig(rawConfig);
-  const interest = computeInterestEffect(config.oldRate, config.newRate);
-  const interestPct = interest.interestPct;
-  const cpiSharePct = config.cpiDeltaPct * CPI_PASS_THROUGH;
-  const costPct = config.costAnnualPct * config.years;
-  const totalPct = interestPct + cpiSharePct + costPct;
-
-  const interestChf = config.netRent * (interestPct / 100);
-  const cpiChf = config.netRent * (cpiSharePct / 100);
-  const costChf = config.netRent * (costPct / 100);
-  const deltaMonthly = interestChf + cpiChf + costChf;
-  const newNetRent = Math.max(0, config.netRent + deltaMonthly);
-  const deltaAnnual = deltaMonthly * 12;
-
-  let status = 'neutral';
-  if (totalPct <= -0.05) status = 'reduction';
-  else if (totalPct >= 0.05) status = 'increase';
-
-  return {
-    config,
-    interestSteps: interest.steps,
-    interestDirection: interest.direction,
-    interestPct,
-    cpiSharePct,
-    costPct,
-    totalPct,
-    interestChf,
-    cpiChf,
-    costChf,
-    deltaMonthly,
-    deltaAnnual,
-    newNetRent,
-    status
-  };
-}
-
-// Rate ladder rows around current contract/target rate for instant comparison
-function buildRateLadder(rawConfig) {
-  const config = normalizeConfig(rawConfig);
-  const baseRates = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25];
-  if (!baseRates.includes(config.newRate)) {
-    baseRates.push(config.newRate);
-    baseRates.sort((a, b) => a - b);
+  function evaluateRuntimeWithDrafts(state, drafts, options) {
+    const merged = { ...(state || DEFAULTS), ...(drafts || {}) };
+    return evaluate(merged, options);
   }
-  return baseRates.map(rate => {
-    const res = calculateRentAdjustment({ ...config, newRate: rate });
-    return {
-      rate,
-      isCurrentBwo: Math.abs(rate - BWO_CURRENT_RATE) < 0.001,
-      isSelected: Math.abs(rate - config.newRate) < 0.001,
-      isContract: Math.abs(rate - config.oldRate) < 0.001,
-      totalPct: res.totalPct,
-      deltaMonthly: res.deltaMonthly,
-      newNetRent: res.newNetRent,
-      status: res.status
-    };
+
+  function isValidStateV2(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    for (const k of Object.keys(DEFAULTS)) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+      if (typeof raw[k] !== 'string' && typeof raw[k] !== 'number') return false;
+    }
+    return evaluate(raw).ok === true;
+  }
+
+  return Object.freeze({
+    LAW_META,
+    STORAGE_KEYS,
+    DEFAULTS,
+    PRESETS,
+    DEFAULT_EVAL_DATE,
+    createDefaultRuntimeState,
+    isValidStateV2,
+    compute: evaluate,
+    computeChRentRef: evaluate,
+    evaluateRuntimeWithDrafts
   });
-}
-
-if (typeof module !== 'undefined') {
-  module.exports = {
-    BWO_CURRENT_RATE,
-    MIN_RATE,
-    MAX_RATE,
-    RATE_STEP,
-    CPI_PASS_THROUGH,
-    DEFAULT_CONFIG,
-    snapRate,
-    stepRatePct,
-    computeInterestEffect,
-    normalizeConfig,
-    calculateRentAdjustment,
-    buildRateLadder
-  };
-}
+});
